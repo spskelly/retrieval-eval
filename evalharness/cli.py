@@ -1,0 +1,86 @@
+"""argparse entrypoint. every subcommand is a small function taking parsed args."""
+from __future__ import annotations
+
+import argparse
+import json
+import tomllib
+from pathlib import Path
+
+from evalharness.dataset import load_corpus, load_golden_set
+from evalharness.retriever import BM25Retriever
+from evalharness.runner import run_eval
+from evalharness.snapshot import check_gates, diff_runs
+
+
+def _load_json(path: str) -> dict:
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def _cmd_run(args) -> int:
+    corpus = load_corpus(Path(args.corpus))
+    examples = load_golden_set(Path(args.dataset))
+    retriever = BM25Retriever(corpus)
+    run = run_eval(retriever, examples, k=args.k, verify=args.verify)
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(run, indent=2, sort_keys=True), encoding="utf-8")
+    print(f"wrote {out} ({run['n_queries']} queries)")
+    return 0
+
+
+def _cmd_diff(args) -> int:
+    diff = diff_runs(_load_json(args.baseline), _load_json(args.run))
+    print(f"{'metric':<24}{'baseline':>12}{'current':>12}{'delta':>12}")
+    for name, m in diff["metrics"].items():
+        base = "-" if m["baseline"] is None else f"{m['baseline']:.4f}"
+        cur = "-" if m["current"] is None else f"{m['current']:.4f}"
+        delta = "-" if m["delta"] is None else f"{m['delta']:+.4f}"
+        print(f"{name:<24}{base:>12}{cur:>12}{delta:>12}")
+    if not diff["same_fingerprint"]:
+        print("note: retriever fingerprints differ")
+    if not diff["same_dataset"]:
+        print("warning: datasets differ, numbers are not comparable")
+    return 0
+
+
+def _cmd_gate(args) -> int:
+    cfg = tomllib.loads(Path(args.config).read_text(encoding="utf-8"))
+    diff = diff_runs(_load_json(args.baseline), _load_json(args.run))
+    violations = check_gates(diff, cfg.get("gates", {}))
+    for v in violations:
+        print(f"gate violation: {v}")
+    if not violations:
+        print("all gates passed")
+    return 1 if violations else 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="evalharness")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p = sub.add_parser("run", help="evaluate a retriever against a golden set")
+    p.add_argument("--corpus", required=True)
+    p.add_argument("--dataset", required=True)
+    p.add_argument("--out", required=True)
+    p.add_argument("--k", type=int, default=10)
+    p.add_argument("--verify", action="store_true",
+                   help="retrieve every query twice and fail on mismatch")
+    p.set_defaults(fn=_cmd_run)
+
+    p = sub.add_parser("diff", help="compare two run files")
+    p.add_argument("baseline")
+    p.add_argument("run")
+    p.set_defaults(fn=_cmd_diff)
+
+    p = sub.add_parser("gate", help="fail (exit 1) if the run regresses past thresholds")
+    p.add_argument("baseline")
+    p.add_argument("run")
+    p.add_argument("--config", default="evalharness.toml")
+    p.set_defaults(fn=_cmd_gate)
+
+    args = parser.parse_args(argv)
+    return args.fn(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,53 @@
+import json
+from pathlib import Path
+
+from evalharness.cli import main
+
+FIXTURES = Path(__file__).parent / "fixtures"
+
+
+def run_args(tmp_path, out="run.json"):
+    return ["run", "--corpus", str(FIXTURES / "mini_corpus.jsonl"),
+            "--dataset", str(FIXTURES / "mini_golden.jsonl"),
+            "--k", "5", "--out", str(tmp_path / out)]
+
+
+def test_run_writes_run_json(tmp_path):
+    assert main(run_args(tmp_path)) == 0
+    run = json.loads((tmp_path / "run.json").read_text(encoding="utf-8"))
+    assert run["retriever"] == "bm25" and run["n_queries"] == 4
+
+
+def test_gate_passes_against_own_baseline(tmp_path):
+    main(run_args(tmp_path, "baseline.json"))
+    main(run_args(tmp_path, "run.json"))
+    cfg = tmp_path / "evalharness.toml"
+    cfg.write_text('[gates]\n"hit@3" = 0.02\n', encoding="utf-8")
+    code = main(["gate", str(tmp_path / "baseline.json"),
+                 str(tmp_path / "run.json"), "--config", str(cfg)])
+    assert code == 0
+
+
+def test_gate_fails_on_regression(tmp_path, capsys):
+    main(run_args(tmp_path, "baseline.json"))
+    main(run_args(tmp_path, "run.json"))
+    # sabotage the new run to force a regression
+    run_path = tmp_path / "run.json"
+    run = json.loads(run_path.read_text(encoding="utf-8"))
+    run["aggregates"]["hit@3"] = 0.0
+    run_path.write_text(json.dumps(run), encoding="utf-8")
+    cfg = tmp_path / "evalharness.toml"
+    cfg.write_text('[gates]\n"hit@3" = 0.02\n', encoding="utf-8")
+    code = main(["gate", str(tmp_path / "baseline.json"), str(run_path),
+                 "--config", str(cfg)])
+    assert code == 1
+    assert "hit@3" in capsys.readouterr().out
+
+
+def test_diff_prints_table(tmp_path, capsys):
+    main(run_args(tmp_path, "baseline.json"))
+    main(run_args(tmp_path, "run.json"))
+    assert main(["diff", str(tmp_path / "baseline.json"),
+                 str(tmp_path / "run.json")]) == 0
+    out = capsys.readouterr().out
+    assert "hit@3" in out and "delta" in out
