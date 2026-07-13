@@ -1,6 +1,7 @@
 # Dense and hybrid retrievers with precomputed embeddings
 
-**Status:** approved design, ready for implementation planning
+**Status:** approved by user 2026-07-13 (full-width 17 MB cache confirmed);
+implementation planning deferred until user resumes
 **Date:** 2026-07-13
 
 ## Overview
@@ -192,13 +193,12 @@ Tests (all offline; the API is faked exactly as genq/audit tests do):
   full width. Enables hermetic tests and a zero-setup mini comparison demo.
 - `data/scifact/embeddings.*` committed as an exception to the gitignored `data/`,
   stored at full native width (1536) so every dimension is derivable from it.
-  Size is about 17 MB at 1536-dim float16 for 5,183 docs + 300 queries. This is
-  the one meaningful repo-weight cost; it is the deliberate price of a key-free,
-  any-dimension demo. (If 17 MB proves objectionable, a fallback is to commit a
-  single reduced width such as 768 at about 8.5 MB and drop the multi-dimension
-  axis; noted here as the escape hatch, not the plan.) Lets anyone run the full
-  SciFact comparison after `fetch-scifact` with no OpenAI key. A committed
-  comparison baseline set and a rendered `compare.html` round out the demo.
+  Size is about 17 MB at 1536-dim float16 for 5,183 docs + 300 queries. This is a
+  confirmed, accepted repo-weight cost: it is the deliberate price of a key-free,
+  any-dimension demo where a reviewer can reduce and compare dimensions across all
+  three retrievers straight from the repo. Lets anyone run the full SciFact
+  comparison after `fetch-scifact` with no OpenAI key. A committed comparison
+  baseline set and a rendered `compare.html` round out the demo.
 
 ## Deliverable
 
