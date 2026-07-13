@@ -9,7 +9,10 @@ from pathlib import Path
 
 from evalharness.audit import audit_run, find_suspects
 from evalharness.beir import SCIFACT_URL, convert_beir, fetch
-from evalharness.dataset import load_corpus, load_golden_set, save_corpus, save_golden_set
+from evalharness.dataset import (dataset_sha, load_corpus, load_golden_set,
+                                 save_corpus, save_golden_set)
+from evalharness.dense import save_cache
+from evalharness.embed import build_cache, openai_embed_fn
 from evalharness.genq import generate_questions
 from evalharness.llm import anthropic_complete
 from evalharness.mining import mine_confusers
@@ -70,6 +73,28 @@ def _cmd_fetch_scifact(args) -> int:
     save_corpus(corpus, out / "corpus.jsonl")
     save_golden_set(examples, out / "golden.jsonl")
     print(f"wrote {len(corpus)} docs and {len(examples)} queries to {out}")
+    return 0
+
+
+def _cmd_embed(args) -> int:
+    corpus = load_corpus(Path(args.corpus))
+    examples = load_golden_set(Path(args.queries))
+    texts = ([corpus[i] for i in sorted(corpus)]
+             + [ex.query for ex in sorted(examples, key=lambda e: e.query_id)])
+    cache = build_cache(
+        texts, openai_embed_fn(args.model), args.model,
+        batch_size=args.batch_size,
+        progress=lambda done, total: print(f"embedded {done}/{total}"))
+    manifest = {
+        "embedding_model": args.model, "provider": "openai",
+        "native_dim": cache.native_dim, "n_docs": len(corpus),
+        "n_queries": len(examples), "source": args.corpus,
+        "dataset_sha": dataset_sha(examples),
+        "embedded_on": date.today().isoformat(),
+    }
+    save_cache(cache, Path(args.out), manifest)
+    print(f"wrote {args.out}.npy ({cache.matrix.shape[0]} vectors, "
+          f"dim {cache.native_dim})")
     return 0
 
 
@@ -164,6 +189,14 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("fetch-scifact", help="download scifact and convert to harness formats")
     p.add_argument("--out", default="data/scifact")
     p.set_defaults(fn=_cmd_fetch_scifact)
+
+    p = sub.add_parser("embed", help="embed corpus + queries to a committed cache (openai, one-time)")
+    p.add_argument("--corpus", required=True)
+    p.add_argument("--queries", required=True)
+    p.add_argument("--out", required=True, help="cache path prefix, e.g. data/scifact/embeddings")
+    p.add_argument("--model", default="text-embedding-3-small")
+    p.add_argument("--batch-size", type=int, default=100)
+    p.set_defaults(fn=_cmd_embed)
 
     p = sub.add_parser("report", help="render a self-contained html report")
     p.add_argument("run")
