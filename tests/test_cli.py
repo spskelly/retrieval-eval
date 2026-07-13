@@ -88,3 +88,37 @@ def test_report_command_writes_html(tmp_path):
     assert code == 0
     html = (tmp_path / "report.html").read_text(encoding="utf-8")
     assert "retrieval eval report" in html
+
+
+def test_compare_writes_html(tmp_path):
+    main(run_args(tmp_path, "bm25.json"))
+    main(run_args(tmp_path, "dense.json") + ["--retriever", "dense",
+         "--embeddings", str(FIXTURES / "mini_embeddings")])
+    out = tmp_path / "compare.html"
+    code = main(["compare", str(tmp_path / "bm25.json"),
+                 str(tmp_path / "dense.json"), "--out", str(out)])
+    assert code == 0
+    html = out.read_text(encoding="utf-8")
+    assert "retriever comparison" in html and "dense@32" in html
+
+
+def test_compare_refuses_mismatched_datasets(tmp_path, capsys):
+    main(run_args(tmp_path, "a.json"))
+    main(run_args(tmp_path, "b.json"))
+    b = tmp_path / "b.json"
+    run = json.loads(b.read_text(encoding="utf-8"))
+    run["dataset_sha"] = "0" * 64
+    b.write_text(json.dumps(run), encoding="utf-8")
+    code = main(["compare", str(tmp_path / "a.json"), str(b),
+                 "--out", str(tmp_path / "compare.html")])
+    assert code == 1
+    assert "dataset" in capsys.readouterr().out
+
+
+def test_compare_warns_on_duplicate_fingerprints(tmp_path, capsys):
+    main(run_args(tmp_path, "a.json"))
+    main(run_args(tmp_path, "b.json"))
+    code = main(["compare", str(tmp_path / "a.json"), str(tmp_path / "b.json"),
+                 "--out", str(tmp_path / "compare.html")])
+    assert code == 0
+    assert "fingerprint" in capsys.readouterr().out

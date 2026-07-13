@@ -16,7 +16,7 @@ from evalharness.embed import build_cache, openai_embed_fn
 from evalharness.genq import generate_questions
 from evalharness.llm import anthropic_complete
 from evalharness.mining import mine_confusers
-from evalharness.report import render_report
+from evalharness.report import render_comparison, render_report
 from evalharness.retriever import BM25Retriever, HybridRetriever
 from evalharness.review import review_candidates
 from evalharness.runner import run_eval
@@ -114,6 +114,21 @@ def _cmd_report(args) -> int:
     if args.baseline:
         diff = diff_runs(_load_json(args.baseline), run)
     Path(args.out).write_text(render_report(run, diff), encoding="utf-8")
+    print(f"wrote {args.out}")
+    return 0
+
+
+def _cmd_compare(args) -> int:
+    runs = [_load_json(p) for p in args.runs]
+    if len({r["dataset_sha"] for r in runs}) > 1:
+        print("error: runs have different dataset_sha values; "
+              "numbers are not comparable")
+        return 1
+    fingerprints = [r["fingerprint"] for r in runs]
+    if len(set(fingerprints)) < len(fingerprints):
+        print("warning: two runs share a fingerprint - "
+              "the same retriever may be compared against itself")
+    Path(args.out).write_text(render_comparison(runs), encoding="utf-8")
     print(f"wrote {args.out}")
     return 0
 
@@ -217,6 +232,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--baseline")
     p.add_argument("--out", default="report.html")
     p.set_defaults(fn=_cmd_report)
+
+    p = sub.add_parser("compare", help="n-way html comparison of run files")
+    p.add_argument("runs", nargs="+")
+    p.add_argument("--out", default="compare.html")
+    p.set_defaults(fn=_cmd_compare)
 
     p = sub.add_parser("mine-confusers", help="propose hard negatives for review")
     p.add_argument("--corpus", required=True)

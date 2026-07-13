@@ -14,6 +14,7 @@ th, td { border: 1px solid #ccc; padding: 0.35rem 0.6rem; text-align: left;
 th { background: #f2f2f2; }
 .regression { background: #fde8e8; font-weight: 600; }
 .improvement { background: #e8f5e9; }
+.best { background: #e8f5e9; font-weight: 600; }
 caption { text-align: left; font-weight: 600; padding: 0.3rem 0; }
 .meta { color: #555; font-size: 0.9rem; }
 """
@@ -82,4 +83,44 @@ def render_report(run: dict, diff: dict | None = None) -> str:
             f"<td>{_fmt(m['mrr'])}</td>"
             f"<td>{_fmt(m['confusers_above_gold'])}</td></tr>")
     parts.append("</table></body></html>")
+    return "".join(parts)
+
+
+def _compare_table(caption: str, aggs: list[dict], labels: list[str]) -> str:
+    names = sorted({n for a in aggs for n in a})
+    rows = []
+    for name in names:
+        values = [a.get(name) for a in aggs]
+        present = [v for v in values if v is not None]
+        best = None
+        if present:
+            best = min(present) if name in LOWER_IS_BETTER else max(present)
+        cells = "".join(
+            f"<td class=\"best\">{_fmt(v)}</td>"
+            if v is not None and v == best else f"<td>{_fmt(v)}</td>"
+            for v in values)
+        rows.append(f"<tr><td>{escape(name)}</td>{cells}</tr>")
+    head = ("<th>metric</th>"
+            + "".join(f"<th>{escape(label)}</th>" for label in labels))
+    return (f"<table><caption>{escape(caption)}</caption>"
+            f"<tr>{head}</tr>{''.join(rows)}</table>")
+
+
+def render_comparison(runs: list[dict]) -> str:
+    labels = [r["retriever"] for r in runs]
+    parts = [
+        "<!doctype html><html><head><meta charset=\"utf-8\">",
+        "<title>retriever comparison</title>",
+        f"<style>{CSS}</style></head><body>",
+        "<h1>retriever comparison</h1>",
+        f"<p class=\"meta\">dataset: {escape(runs[0]['dataset_sha'][:12])} | "
+        f"queries: {escape(str(runs[0]['n_queries']))} | "
+        "best value per row highlighted</p>",
+        _compare_table("overall", [r["aggregates"] for r in runs], labels),
+        "<h2>by query type</h2>",
+    ]
+    for qtype in sorted({t for r in runs for t in r["by_query_type"]}):
+        parts.append(_compare_table(
+            qtype, [r["by_query_type"].get(qtype, {}) for r in runs], labels))
+    parts.append("</body></html>")
     return "".join(parts)
