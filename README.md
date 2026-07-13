@@ -63,3 +63,20 @@ Confusers are hard negatives: documents that look right but aren't, which the
 retriever must rank below gold. `confusers_above_gold` measures how often it
 fails to. Every label carries provenance; nothing enters the set without a
 source, and LLM-generated candidates require human review before admission.
+
+## Building a golden set from your own corpus
+
+    # 1. propose hard negatives deterministically (no llm)
+    evalharness mine-confusers --corpus corpus.jsonl --dataset golden.jsonl --out candidates.json
+
+    # 2. optionally bootstrap questions with an llm (candidates only)
+    evalharness genq --corpus corpus.jsonl --n 20 --seed 7 --out qcandidates.json
+
+    # 3. nothing enters the set without human approval
+    evalharness review --candidates candidates.json --dataset golden.jsonl --reviewer you
+
+    # 4. after a run, let the llm flag suspect labels for re-review
+    evalharness audit runs/run.json --corpus corpus.jsonl --dataset golden.jsonl
+
+The audit writes a separate audit.json and cannot touch scores: pull the LLM
+out entirely and every number this tool produces is unchanged.

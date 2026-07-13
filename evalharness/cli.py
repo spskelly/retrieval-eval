@@ -7,6 +7,7 @@ import tomllib
 from datetime import date
 from pathlib import Path
 
+from evalharness.audit import audit_run
 from evalharness.beir import SCIFACT_URL, convert_beir, fetch
 from evalharness.dataset import load_corpus, load_golden_set, save_corpus, save_golden_set
 from evalharness.genq import generate_questions
@@ -116,6 +117,19 @@ def _cmd_genq(args) -> int:
     return 0
 
 
+def _cmd_audit(args) -> int:
+    run = _load_json(args.run)
+    corpus = load_corpus(Path(args.corpus))
+    examples = load_golden_set(Path(args.dataset))
+    complete = anthropic_complete(args.model)
+    verdicts = audit_run(run, examples, corpus, complete=complete,
+                         model=args.model, rank_threshold=args.rank_threshold)
+    Path(args.out).write_text(json.dumps(verdicts, indent=2, sort_keys=True),
+                              encoding="utf-8")
+    print(f"audited {len(verdicts)} suspect results -> {args.out}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="evalharness")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -171,6 +185,15 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--out", required=True)
     p.add_argument("--model", default="claude-sonnet-5")
     p.set_defaults(fn=_cmd_genq)
+
+    p = sub.add_parser("audit", help="llm-audit suspect results (never changes scores)")
+    p.add_argument("run")
+    p.add_argument("--corpus", required=True)
+    p.add_argument("--dataset", required=True)
+    p.add_argument("--out", default="audit.json")
+    p.add_argument("--model", default="claude-sonnet-5")
+    p.add_argument("--rank-threshold", type=int, default=5)
+    p.set_defaults(fn=_cmd_audit)
 
     args = parser.parse_args(argv)
     return args.fn(args)
