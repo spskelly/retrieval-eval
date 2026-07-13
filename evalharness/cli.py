@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import tomllib
+from datetime import date
 from pathlib import Path
 
 from evalharness.beir import SCIFACT_URL, convert_beir, fetch
@@ -11,6 +12,7 @@ from evalharness.dataset import load_corpus, load_golden_set, save_corpus, save_
 from evalharness.mining import mine_confusers
 from evalharness.report import render_report
 from evalharness.retriever import BM25Retriever
+from evalharness.review import review_candidates
 from evalharness.runner import run_eval
 from evalharness.snapshot import check_gates, diff_runs
 
@@ -90,6 +92,16 @@ def _cmd_mine_confusers(args) -> int:
     return 0
 
 
+def _cmd_review(args) -> int:
+    candidates = json.loads(Path(args.candidates).read_text(encoding="utf-8"))
+    examples = load_golden_set(Path(args.dataset))
+    updated = review_candidates(candidates, examples, reviewer=args.reviewer,
+                                today=date.today().isoformat())
+    save_golden_set(updated, Path(args.dataset))
+    print(f"saved {args.dataset}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="evalharness")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -131,6 +143,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--depth", type=int, default=20)
     p.add_argument("--per-query", type=int, default=5)
     p.set_defaults(fn=_cmd_mine_confusers)
+
+    p = sub.add_parser("review", help="interactively approve candidates into the golden set")
+    p.add_argument("--candidates", required=True)
+    p.add_argument("--dataset", required=True)
+    p.add_argument("--reviewer", required=True)
+    p.set_defaults(fn=_cmd_review)
 
     args = parser.parse_args(argv)
     return args.fn(args)
