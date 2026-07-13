@@ -1,0 +1,4 @@
+{"confusers": ["d4", "d8"], "gold": {"d1": 1}, "provenance": {"created_by": "fixture", "reviewed_at": null, "reviewed_by": null, "source": "human"}, "query": "how long does the moon take to orbit the earth", "query_id": "q1", "query_type": "factoid"}
+{"confusers": ["d6"], "gold": {"d5": 1}, "provenance": {"created_by": "fixture", "reviewed_at": null, "reviewed_by": null, "source": "human"}, "query": "how many hearts does an octopus have", "query_id": "q2", "query_type": "factoid"}
+{"confusers": [], "gold": {"d8": 1}, "provenance": {"created_by": "fixture", "reviewed_at": null, "reviewed_by": null, "source": "human"}, "query": "what causes tides on earth", "query_id": "q3", "query_type": "factoid"}
+{"confusers": ["d2"], "gold": {"d7": 1}, "provenance": {"created_by": "fixture", "reviewed_at": null, "reviewed_by": null, "source": "human"}, "query": "what kind of star is the sun", "query_id": "q4", "query_type": "lookup"}
