@@ -51,3 +51,31 @@ class BM25Retriever:
             "class": "BM25Okapi", "k1": 1.5, "b": 0.75,
             "tokenizer": "lower-alnum", "corpus": self._corpus_sha,
         }, sort_keys=True).encode()).hexdigest()
+
+
+class HybridRetriever:
+    """reciprocal rank fusion of two child retrievers. pure composition."""
+
+    name = "hybrid"
+
+    def __init__(self, bm25: Retriever, dense: Retriever,
+                 fusion_depth: int = 60, rrf_k: int = 60):
+        self._children = [bm25, dense]
+        self._fusion_depth = fusion_depth
+        self._rrf_k = rrf_k
+
+    def retrieve(self, query: str, k: int) -> list[str]:
+        scores: dict[str, float] = {}
+        for child in self._children:
+            ranking = child.retrieve(query, self._fusion_depth)
+            for rank, doc_id in enumerate(ranking, start=1):  # 1-based rank
+                scores[doc_id] = scores.get(doc_id, 0.0) + 1.0 / (self._rrf_k + rank)
+        order = sorted(scores, key=lambda d: (-scores[d], d))
+        return order[:k]
+
+    def fingerprint(self) -> str:
+        return hashlib.sha256(json.dumps({
+            "class": "HybridRetriever",
+            "children": [c.fingerprint() for c in self._children],
+            "rrf_k": self._rrf_k, "fusion_depth": self._fusion_depth,
+        }, sort_keys=True).encode()).hexdigest()

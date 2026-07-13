@@ -1,4 +1,4 @@
-from evalharness.retriever import BM25Retriever, tokenize
+from evalharness.retriever import BM25Retriever, HybridRetriever, tokenize
 
 CORPUS = {
     "d1": "the moon orbits the earth every 27 days",
@@ -34,3 +34,42 @@ def test_fingerprint_changes_with_corpus():
 def test_k_larger_than_corpus_is_safe():
     r = BM25Retriever(CORPUS)
     assert len(r.retrieve("moon", k=50)) == 3
+
+
+class StubRetriever:
+    def __init__(self, name, ranking):
+        self.name = name
+        self._ranking = ranking
+
+    def retrieve(self, query, k):
+        return self._ranking[:k]
+
+    def fingerprint(self):
+        return "stub-" + self.name
+
+
+def test_hybrid_rrf_math_by_hand():
+    # rrf_k=60, 1-based ranks:
+    #   a: 1/61                          = 0.016393...
+    #   b: 1/62 + 1/61                   = 0.032524...
+    #   c: 1/63 + 1/62                   = 0.032002...
+    #   d: 1/63                          = 0.015873...
+    h = HybridRetriever(StubRetriever("x", ["a", "b", "c"]),
+                        StubRetriever("y", ["b", "c", "d"]))
+    assert h.name == "hybrid"
+    assert h.retrieve("q", k=4) == ["b", "c", "a", "d"]
+
+
+def test_hybrid_tie_breaks_by_doc_id():
+    # each doc appears once at rank 1 -> equal fused scores -> id order
+    h = HybridRetriever(StubRetriever("x", ["z"]), StubRetriever("y", ["a"]))
+    assert h.retrieve("q", k=2) == ["a", "z"]
+
+
+def test_hybrid_fingerprint_folds_children_and_params():
+    x, y = StubRetriever("x", ["a"]), StubRetriever("y", ["a"])
+    base = HybridRetriever(x, y).fingerprint()
+    assert HybridRetriever(x, y).fingerprint() == base
+    assert HybridRetriever(x, y, rrf_k=10).fingerprint() != base
+    assert HybridRetriever(x, y, fusion_depth=5).fingerprint() != base
+    assert HybridRetriever(y, x).fingerprint() != base
