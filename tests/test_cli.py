@@ -51,3 +51,12 @@ def test_diff_prints_table(tmp_path, capsys):
                  str(tmp_path / "run.json")]) == 0
     out = capsys.readouterr().out
     assert "hit@3" in out and "delta" in out
+
+
+def test_report_command_writes_html(tmp_path):
+    main(run_args(tmp_path))
+    code = main(["report", str(tmp_path / "run.json"),
+                 "--out", str(tmp_path / "report.html")])
+    assert code == 0
+    html = (tmp_path / "report.html").read_text(encoding="utf-8")
+    assert "retrieval eval report" in html

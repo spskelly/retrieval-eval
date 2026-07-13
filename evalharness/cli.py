@@ -8,6 +8,7 @@ from pathlib import Path
 
 from evalharness.beir import SCIFACT_URL, convert_beir, fetch
 from evalharness.dataset import load_corpus, load_golden_set, save_corpus, save_golden_set
+from evalharness.report import render_report
 from evalharness.retriever import BM25Retriever
 from evalharness.runner import run_eval
 from evalharness.snapshot import check_gates, diff_runs
@@ -66,6 +67,16 @@ def _cmd_fetch_scifact(args) -> int:
     return 0
 
 
+def _cmd_report(args) -> int:
+    run = _load_json(args.run)
+    diff = None
+    if args.baseline:
+        diff = diff_runs(_load_json(args.baseline), run)
+    Path(args.out).write_text(render_report(run, diff), encoding="utf-8")
+    print(f"wrote {args.out}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="evalharness")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -93,6 +104,12 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("fetch-scifact", help="download scifact and convert to harness formats")
     p.add_argument("--out", default="data/scifact")
     p.set_defaults(fn=_cmd_fetch_scifact)
+
+    p = sub.add_parser("report", help="render a self-contained html report")
+    p.add_argument("run")
+    p.add_argument("--baseline")
+    p.add_argument("--out", default="report.html")
+    p.set_defaults(fn=_cmd_report)
 
     args = parser.parse_args(argv)
     return args.fn(args)
