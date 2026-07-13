@@ -1,0 +1,10 @@
+{
+  "dataset_sha": "790baf9feeb257f83a1bf589ab1cf6da6c1e25b565ddf05db31a9d126399dde4",
+  "embedded_on": "2026-07-13",
+  "embedding_model": "fake-bag-of-tokens-32",
+  "n_docs": 8,
+  "n_queries": 4,
+  "native_dim": 32,
+  "provider": "none",
+  "source": "tests/fixtures/mini_corpus.jsonl"
+}

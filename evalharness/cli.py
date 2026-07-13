@@ -11,13 +11,13 @@ from evalharness.audit import audit_run, find_suspects
 from evalharness.beir import SCIFACT_URL, convert_beir, fetch
 from evalharness.dataset import (dataset_sha, load_corpus, load_golden_set,
                                  save_corpus, save_golden_set)
-from evalharness.dense import save_cache
+from evalharness.dense import DenseRetriever, load_cache, save_cache
 from evalharness.embed import build_cache, openai_embed_fn
 from evalharness.genq import generate_questions
 from evalharness.llm import anthropic_complete
 from evalharness.mining import mine_confusers
 from evalharness.report import render_report
-from evalharness.retriever import BM25Retriever
+from evalharness.retriever import BM25Retriever, HybridRetriever
 from evalharness.review import review_candidates
 from evalharness.runner import run_eval
 from evalharness.snapshot import check_gates, diff_runs
@@ -28,9 +28,19 @@ def _load_json(path: str) -> dict:
 
 
 def _cmd_run(args) -> int:
+    if args.retriever in ("dense", "hybrid") and not args.embeddings:
+        print(f"error: --retriever {args.retriever} requires "
+              "--embeddings <cache prefix> (run `evalharness embed` to build one)")
+        return 2
     corpus = load_corpus(Path(args.corpus))
     examples = load_golden_set(Path(args.dataset))
-    retriever = BM25Retriever(corpus)
+    if args.retriever == "bm25":
+        retriever = BM25Retriever(corpus)
+    else:
+        dense = DenseRetriever(corpus, load_cache(Path(args.embeddings)),
+                               dim=args.dim)
+        retriever = (dense if args.retriever == "dense"
+                     else HybridRetriever(BM25Retriever(corpus), dense))
     run = run_eval(retriever, examples, k=args.k, verify=args.verify)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -171,6 +181,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--dataset", required=True)
     p.add_argument("--out", required=True)
     p.add_argument("--k", type=int, default=10)
+    p.add_argument("--retriever", choices=["bm25", "dense", "hybrid"], default="bm25")
+    p.add_argument("--embeddings", help="cache prefix, required for dense/hybrid")
+    p.add_argument("--dim", type=int, default=None,
+                   help="embedding dimension (default: cache native width)")
     p.add_argument("--verify", action="store_true",
                    help="retrieve every query twice and fail on mismatch")
     p.set_defaults(fn=_cmd_run)

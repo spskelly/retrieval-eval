@@ -53,6 +53,34 @@ def test_diff_prints_table(tmp_path, capsys):
     assert "hit@3" in out and "delta" in out
 
 
+def test_run_dense_with_mini_fixture(tmp_path):
+    code = main(run_args(tmp_path) + ["--retriever", "dense", "--dim", "8",
+                                      "--embeddings", str(FIXTURES / "mini_embeddings")])
+    assert code == 0
+    run = json.loads((tmp_path / "run.json").read_text(encoding="utf-8"))
+    assert run["retriever"] == "dense@8"
+
+
+def test_run_hybrid_with_mini_fixture(tmp_path):
+    code = main(run_args(tmp_path) + ["--retriever", "hybrid",
+                                      "--embeddings", str(FIXTURES / "mini_embeddings")])
+    assert code == 0
+    run = json.loads((tmp_path / "run.json").read_text(encoding="utf-8"))
+    assert run["retriever"] == "hybrid"
+
+
+def test_run_dense_without_embeddings_is_a_clear_error(tmp_path, capsys):
+    code = main(run_args(tmp_path) + ["--retriever", "dense"])
+    assert code == 2
+    assert "--embeddings" in capsys.readouterr().out
+
+
+def test_run_default_retriever_is_still_bm25(tmp_path):
+    main(run_args(tmp_path))
+    run = json.loads((tmp_path / "run.json").read_text(encoding="utf-8"))
+    assert run["retriever"] == "bm25"
+
+
 def test_report_command_writes_html(tmp_path):
     main(run_args(tmp_path))
     code = main(["report", str(tmp_path / "run.json"),
