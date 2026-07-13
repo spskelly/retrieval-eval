@@ -1,0 +1,33 @@
+name: eval
+on: [push, pull_request]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e .[dev]
+      - run: pytest -v
+
+  gate:
+    # regenerate the run on ci and gate it against the committed baseline.
+    # this doubles as a cross-platform determinism check: the baseline was
+    # produced on windows, the run happens on linux.
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e .
+      - run: evalharness run --corpus tests/fixtures/mini_corpus.jsonl --dataset tests/fixtures/mini_golden.jsonl --k 5 --verify --out run.json
+      - run: evalharness gate baselines/mini_bm25.json run.json
+      - run: evalharness report run.json --baseline baselines/mini_bm25.json --out report.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eval-report
+          path: report.html

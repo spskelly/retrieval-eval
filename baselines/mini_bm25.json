@@ -1,0 +1,119 @@
+{
+  "aggregates": {
+    "confusers_above_gold": 0.333333,
+    "gold_rank": 1.25,
+    "hit@1": 0.75,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "mrr": 0.875,
+    "ndcg@10": 0.907732
+  },
+  "by_query_type": {
+    "factoid": {
+      "confusers_above_gold": 0.5,
+      "gold_rank": 1.333333,
+      "hit@1": 0.666667,
+      "hit@3": 1.0,
+      "hit@5": 1.0,
+      "mrr": 0.833333,
+      "ndcg@10": 0.876977
+    },
+    "lookup": {
+      "confusers_above_gold": 0.0,
+      "gold_rank": 1.0,
+      "hit@1": 1.0,
+      "hit@3": 1.0,
+      "hit@5": 1.0,
+      "mrr": 1.0,
+      "ndcg@10": 1.0
+    }
+  },
+  "dataset_sha": "790baf9feeb257f83a1bf589ab1cf6da6c1e25b565ddf05db31a9d126399dde4",
+  "fingerprint": "3c9b46ee2ed67c0ef8d988d92cdb2b64e740bf48032e6b8563e7057d7c095a5f",
+  "k": 5,
+  "n_queries": 4,
+  "per_query": [
+    {
+      "metrics": {
+        "confusers_above_gold": 0.0,
+        "gold_rank": 1.0,
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0,
+        "mrr": 1.0,
+        "ndcg@10": 1.0
+      },
+      "query_id": "q1",
+      "query_type": "factoid",
+      "ranking": [
+        "d1",
+        "d8",
+        "d4",
+        "d2",
+        "d3"
+      ]
+    },
+    {
+      "metrics": {
+        "confusers_above_gold": 1.0,
+        "gold_rank": 2.0,
+        "hit@1": 0.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0,
+        "mrr": 0.5,
+        "ndcg@10": 0.6309297535714575
+      },
+      "query_id": "q2",
+      "query_type": "factoid",
+      "ranking": [
+        "d6",
+        "d5",
+        "d1",
+        "d2",
+        "d3"
+      ]
+    },
+    {
+      "metrics": {
+        "confusers_above_gold": null,
+        "gold_rank": 1.0,
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0,
+        "mrr": 1.0,
+        "ndcg@10": 1.0
+      },
+      "query_id": "q3",
+      "query_type": "factoid",
+      "ranking": [
+        "d8",
+        "d1",
+        "d2",
+        "d3",
+        "d4"
+      ]
+    },
+    {
+      "metrics": {
+        "confusers_above_gold": 0.0,
+        "gold_rank": 1.0,
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0,
+        "mrr": 1.0,
+        "ndcg@10": 1.0
+      },
+      "query_id": "q4",
+      "query_type": "lookup",
+      "ranking": [
+        "d7",
+        "d3",
+        "d2",
+        "d1",
+        "d8"
+      ]
+    }
+  ],
+  "retriever": "bm25",
+  "schema_version": 1
+}
