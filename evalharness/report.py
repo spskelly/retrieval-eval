@@ -39,8 +39,7 @@ def _agg_table(caption: str, aggregates: dict, diff: dict | None) -> str:
             delta = m.get("delta")
             cls = _delta_class(name, delta)
             cells += (f"<td>{_fmt(m.get('baseline'))}</td>"
-                      f"<td class=\"{cls}\">{_fmt(delta)}"
-                      f"{' regression' if cls == 'regression' else ''}</td>")
+                      f"<td class=\"{cls}\">{_fmt(delta)}</td>")
         rows.append(f"<tr>{cells}</tr>")
     head = "<th>metric</th><th>value</th>"
     if diff is not None:

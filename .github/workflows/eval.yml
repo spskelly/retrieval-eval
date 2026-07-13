@@ -14,8 +14,8 @@ jobs:
 
   gate:
     # regenerate the run on ci and gate it against the committed baseline.
-    # this doubles as a cross-platform determinism check: the baseline was
-    # produced on windows, the run happens on linux.
+    # the baseline was produced on windows and this job runs on linux, so it
+    # also acts as a cross-os regression check on the gated metrics.
     needs: test
     runs-on: ubuntu-latest
     steps:

@@ -37,7 +37,7 @@ class BM25Retriever:
         self._corpus_sha = hashlib.sha256(
             json.dumps([[i, corpus[i]] for i in self._ids]).encode()
         ).hexdigest()
-        self._bm25 = BM25Okapi([tokenize(corpus[i]) for i in self._ids])
+        self._bm25 = BM25Okapi([tokenize(corpus[i]) for i in self._ids], k1=1.5, b=0.75)
 
     def retrieve(self, query: str, k: int) -> list[str]:
         scores = self._bm25.get_scores(tokenize(query))

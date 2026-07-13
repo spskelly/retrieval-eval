@@ -7,7 +7,7 @@ import tomllib
 from datetime import date
 from pathlib import Path
 
-from evalharness.audit import audit_run
+from evalharness.audit import audit_run, find_suspects
 from evalharness.beir import SCIFACT_URL, convert_beir, fetch
 from evalharness.dataset import load_corpus, load_golden_set, save_corpus, save_golden_set
 from evalharness.genq import generate_questions
@@ -31,7 +31,7 @@ def _cmd_run(args) -> int:
     run = run_eval(retriever, examples, k=args.k, verify=args.verify)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(run, indent=2, sort_keys=True), encoding="utf-8")
+    out.write_text(json.dumps(run, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(f"wrote {out} ({run['n_queries']} queries)")
     return 0
 
@@ -119,6 +119,11 @@ def _cmd_genq(args) -> int:
 
 def _cmd_audit(args) -> int:
     run = _load_json(args.run)
+    if not find_suspects(run, rank_threshold=args.rank_threshold):
+        Path(args.out).write_text(json.dumps([], indent=2, sort_keys=True),
+                                  encoding="utf-8")
+        print(f"no suspect results to audit -> {args.out}")
+        return 0
     corpus = load_corpus(Path(args.corpus))
     examples = load_golden_set(Path(args.dataset))
     complete = anthropic_complete(args.model)
@@ -131,7 +136,9 @@ def _cmd_audit(args) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="evalharness")
+    parser = argparse.ArgumentParser(
+        prog="evalharness",
+        description="deterministic retrieval evaluation harness. evals as regression tests, not vibes.")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p = sub.add_parser("run", help="evaluate a retriever against a golden set")

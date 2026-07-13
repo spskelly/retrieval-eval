@@ -62,3 +62,12 @@ def test_verify_catches_nondeterministic_retriever(setup):
 
     with pytest.raises(RuntimeError, match="nondeterministic"):
         run_eval(Flaky(), examples, k=2, verify=True)
+
+
+def test_score_pipeline_never_imports_anthropic(setup):
+    # the whole thesis: remove the llm and every number is unchanged.
+    # prove the score pipeline cannot even see the sdk.
+    import sys
+    retriever, examples = setup
+    run_eval(retriever, examples, k=5)
+    assert "anthropic" not in sys.modules
