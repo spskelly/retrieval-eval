@@ -6,7 +6,8 @@ import json
 import tomllib
 from pathlib import Path
 
-from evalharness.dataset import load_corpus, load_golden_set
+from evalharness.beir import SCIFACT_URL, convert_beir, fetch
+from evalharness.dataset import load_corpus, load_golden_set, save_corpus, save_golden_set
 from evalharness.retriever import BM25Retriever
 from evalharness.runner import run_eval
 from evalharness.snapshot import check_gates, diff_runs
@@ -54,6 +55,17 @@ def _cmd_gate(args) -> int:
     return 1 if violations else 0
 
 
+def _cmd_fetch_scifact(args) -> int:
+    out = Path(args.out)
+    beir_dir = fetch(SCIFACT_URL, out / "raw")
+    corpus, examples = convert_beir(beir_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    save_corpus(corpus, out / "corpus.jsonl")
+    save_golden_set(examples, out / "golden.jsonl")
+    print(f"wrote {len(corpus)} docs and {len(examples)} queries to {out}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="evalharness")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -77,6 +89,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("run")
     p.add_argument("--config", default="evalharness.toml")
     p.set_defaults(fn=_cmd_gate)
+
+    p = sub.add_parser("fetch-scifact", help="download scifact and convert to harness formats")
+    p.add_argument("--out", default="data/scifact")
+    p.set_defaults(fn=_cmd_fetch_scifact)
 
     args = parser.parse_args(argv)
     return args.fn(args)
