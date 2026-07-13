@@ -8,6 +8,7 @@ from pathlib import Path
 
 from evalharness.beir import SCIFACT_URL, convert_beir, fetch
 from evalharness.dataset import load_corpus, load_golden_set, save_corpus, save_golden_set
+from evalharness.mining import mine_confusers
 from evalharness.report import render_report
 from evalharness.retriever import BM25Retriever
 from evalharness.runner import run_eval
@@ -77,6 +78,18 @@ def _cmd_report(args) -> int:
     return 0
 
 
+def _cmd_mine_confusers(args) -> int:
+    corpus = load_corpus(Path(args.corpus))
+    examples = load_golden_set(Path(args.dataset))
+    retriever = BM25Retriever(corpus)
+    candidates = mine_confusers(retriever, examples, corpus,
+                                depth=args.depth, per_query=args.per_query)
+    Path(args.out).write_text(json.dumps(candidates, indent=2, sort_keys=True),
+                              encoding="utf-8")
+    print(f"wrote {len(candidates)} candidates to {args.out}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="evalharness")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -110,6 +123,14 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--baseline")
     p.add_argument("--out", default="report.html")
     p.set_defaults(fn=_cmd_report)
+
+    p = sub.add_parser("mine-confusers", help="propose hard negatives for review")
+    p.add_argument("--corpus", required=True)
+    p.add_argument("--dataset", required=True)
+    p.add_argument("--out", required=True)
+    p.add_argument("--depth", type=int, default=20)
+    p.add_argument("--per-query", type=int, default=5)
+    p.set_defaults(fn=_cmd_mine_confusers)
 
     args = parser.parse_args(argv)
     return args.fn(args)
