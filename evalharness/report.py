@@ -56,7 +56,7 @@ def render_report(run: dict, diff: dict | None = None) -> str:
         f"<style>{CSS}</style></head><body>",
         f"<h1>retrieval eval report</h1>",
         f"<p class=\"meta\">retriever: {escape(run['retriever'])} | "
-        f"k: {run['k']} | queries: {run['n_queries']} | "
+        f"k: {escape(str(run['k']))} | queries: {escape(str(run['n_queries']))} | "
         f"fingerprint: {escape(run['fingerprint'][:12])} | "
         f"dataset: {escape(run['dataset_sha'][:12])}</p>",
         _agg_table("overall", run["aggregates"], diff),

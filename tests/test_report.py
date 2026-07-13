@@ -41,3 +41,9 @@ def test_report_shows_regressions_when_diffed():
     run["aggregates"]["hit@3"] = 0.5
     html = render_report(run, diff_runs(baseline, run))
     assert "regression" in html
+
+
+def test_report_escapes_injected_meta_fields():
+    run = make_run()
+    run["k"] = "<script>alert(1)</script>"
+    assert "<script>alert(1)" not in render_report(run)
