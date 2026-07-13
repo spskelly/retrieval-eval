@@ -35,6 +35,34 @@ Gate a new run against a committed baseline:
 
     evalharness gate baselines/scifact_bm25.json runs/scifact_bm25.json
 
+## Comparing retrievers
+
+Three retriever types share the same protocol: `bm25` (lexical), `dense`
+(embedding cosine, selectable dimension), and `hybrid` (reciprocal rank fusion
+of both). The full SciFact comparison runs with no OpenAI key:
+`data/scifact/embeddings.*` is a committed full-width (1536) cache, and
+`--dim` derives any smaller dimension from it at load time (Matryoshka
+truncate + renormalize), so the quality-vs-size tradeoff is measured, not
+asserted.
+
+    evalharness fetch-scifact --out data/scifact
+    evalharness run --retriever bm25   --corpus data/scifact/corpus.jsonl --dataset data/scifact/golden.jsonl --out runs/bm25.json
+    evalharness run --retriever dense  --dim 256  --embeddings data/scifact/embeddings --corpus data/scifact/corpus.jsonl --dataset data/scifact/golden.jsonl --out runs/dense256.json
+    evalharness run --retriever dense  --dim 768  --embeddings data/scifact/embeddings --corpus data/scifact/corpus.jsonl --dataset data/scifact/golden.jsonl --out runs/dense768.json
+    evalharness run --retriever dense  --dim 1536 --embeddings data/scifact/embeddings --corpus data/scifact/corpus.jsonl --dataset data/scifact/golden.jsonl --out runs/dense1536.json
+    evalharness run --retriever hybrid --dim 1536 --embeddings data/scifact/embeddings --corpus data/scifact/corpus.jsonl --dataset data/scifact/golden.jsonl --out runs/hybrid.json
+    evalharness compare runs/bm25.json runs/dense256.json runs/dense768.json runs/dense1536.json runs/hybrid.json --out compare.html
+
+The one-time `embed` step is how the cache was built, and how you build one
+for your own corpus (requires `pip install -e .[dense]` and `OPENAI_API_KEY`;
+nothing at eval time touches a model or the network):
+
+    evalharness embed --corpus corpus.jsonl --queries golden.jsonl --out data/mycorpus/embeddings
+
+Determinism holds for dense too: eval-time scoring is numpy over committed
+vectors, with cosine scores rounded to 6 decimals before ranking so
+platform-level float noise can never flip a near-tie across machines.
+
 ## Validity
 
 On BEIR SciFact, the bundled BM25 retriever scores nDCG@10 = 0.652 against
