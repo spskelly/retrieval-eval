@@ -9,6 +9,8 @@ from pathlib import Path
 
 from evalharness.beir import SCIFACT_URL, convert_beir, fetch
 from evalharness.dataset import load_corpus, load_golden_set, save_corpus, save_golden_set
+from evalharness.genq import generate_questions
+from evalharness.llm import anthropic_complete
 from evalharness.mining import mine_confusers
 from evalharness.report import render_report
 from evalharness.retriever import BM25Retriever
@@ -102,6 +104,18 @@ def _cmd_review(args) -> int:
     return 0
 
 
+def _cmd_genq(args) -> int:
+    corpus = load_corpus(Path(args.corpus))
+    complete = anthropic_complete(args.model)
+    candidates = generate_questions(corpus, n=args.n, seed=args.seed,
+                                    complete=complete, model=args.model)
+    Path(args.out).write_text(json.dumps(candidates, indent=2, sort_keys=True),
+                              encoding="utf-8")
+    print(f"wrote {len(candidates)} question candidates to {args.out}")
+    print("run `evalharness review` to approve them into the golden set")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="evalharness")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -149,6 +163,14 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--dataset", required=True)
     p.add_argument("--reviewer", required=True)
     p.set_defaults(fn=_cmd_review)
+
+    p = sub.add_parser("genq", help="generate question candidates from a corpus (llm)")
+    p.add_argument("--corpus", required=True)
+    p.add_argument("--n", type=int, default=20)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--out", required=True)
+    p.add_argument("--model", default="claude-sonnet-5")
+    p.set_defaults(fn=_cmd_genq)
 
     args = parser.parse_args(argv)
     return args.fn(args)
