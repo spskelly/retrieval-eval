@@ -35,12 +35,14 @@ def _cmd_run(args) -> int:
     corpus = load_corpus(Path(args.corpus))
     examples = load_golden_set(Path(args.dataset))
     if args.retriever == "bm25":
-        retriever = BM25Retriever(corpus)
+        retriever = BM25Retriever(corpus, k1=args.k1, b=args.b)
     else:
         dense = DenseRetriever(corpus, load_cache(Path(args.embeddings)),
                                dim=args.dim)
         retriever = (dense if args.retriever == "dense"
-                     else HybridRetriever(BM25Retriever(corpus), dense))
+                     else HybridRetriever(BM25Retriever(corpus, k1=args.k1, b=args.b),
+                                          dense, rrf_k=args.rrf_k,
+                                          dense_weight=args.dense_weight))
     run = run_eval(retriever, examples, k=args.k, verify=args.verify)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -217,6 +219,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--embeddings", help="cache prefix, required for dense/hybrid")
     p.add_argument("--dim", type=int, default=None,
                    help="embedding dimension (default: cache native width)")
+    p.add_argument("--k1", type=float, default=1.5, help="bm25 k1")
+    p.add_argument("--b", type=float, default=0.75, help="bm25 b")
+    p.add_argument("--rrf-k", type=int, default=60, help="hybrid rrf constant")
+    p.add_argument("--dense-weight", type=float, default=0.5,
+                   help="hybrid: weight on the dense arm (bm25 gets 1-w)")
     p.add_argument("--verify", action="store_true",
                    help="retrieve every query twice and fail on mismatch")
     p.set_defaults(fn=_cmd_run)

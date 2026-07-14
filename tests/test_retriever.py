@@ -66,6 +66,33 @@ def test_hybrid_tie_breaks_by_doc_id():
     assert h.retrieve("q", k=2) == ["a", "z"]
 
 
+def test_bm25_params_change_name_and_fingerprint():
+    default = BM25Retriever(CORPUS)
+    tuned = BM25Retriever(CORPUS, k1=1.2, b=0.6)
+    assert default.name == "bm25"
+    assert tuned.name == "bm25@k1=1.2,b=0.6"
+    assert tuned.fingerprint() != default.fingerprint()
+    assert BM25Retriever(CORPUS, k1=1.2, b=0.6).fingerprint() == tuned.fingerprint()
+
+
+def test_hybrid_dense_weight_shifts_the_fusion():
+    # w=0.75 on the dense arm: b gets 0.75/61, a gets 0.25/61 -> b first
+    h = HybridRetriever(StubRetriever("x", ["a"]), StubRetriever("y", ["b"]),
+                        dense_weight=0.75)
+    assert h.retrieve("q", k=2) == ["b", "a"]
+    assert h.name == "hybrid@w0.75"
+    # default weight keeps today's behavior and name
+    default = HybridRetriever(StubRetriever("x", ["a"]), StubRetriever("y", ["b"]))
+    assert default.name == "hybrid"
+    assert default.retrieve("q", k=2) == ["a", "b"]  # equal weights, id tie-break
+
+
+def test_hybrid_weight_folds_into_fingerprint():
+    x, y = StubRetriever("x", ["a"]), StubRetriever("y", ["a"])
+    assert (HybridRetriever(x, y, dense_weight=0.7).fingerprint()
+            != HybridRetriever(x, y).fingerprint())
+
+
 def test_hybrid_fingerprint_folds_children_and_params():
     x, y = StubRetriever("x", ["a"]), StubRetriever("y", ["a"])
     base = HybridRetriever(x, y).fingerprint()

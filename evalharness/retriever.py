@@ -29,15 +29,16 @@ def tokenize(text: str) -> list[str]:
 
 
 class BM25Retriever:
-    name = "bm25"
-
-    def __init__(self, corpus: dict[str, str]):
+    def __init__(self, corpus: dict[str, str], k1: float = 1.5, b: float = 0.75):
+        # non-default params surface in the name so compare columns stay distinct
+        self.name = "bm25" if (k1, b) == (1.5, 0.75) else f"bm25@k1={k1:g},b={b:g}"
+        self._k1, self._b = k1, b
         # sorted ids so index order and tie-breaks are deterministic
         self._ids = sorted(corpus)
         self._corpus_sha = hashlib.sha256(
             json.dumps([[i, corpus[i]] for i in self._ids]).encode()
         ).hexdigest()
-        self._bm25 = BM25Okapi([tokenize(corpus[i]) for i in self._ids], k1=1.5, b=0.75)
+        self._bm25 = BM25Okapi([tokenize(corpus[i]) for i in self._ids], k1=k1, b=b)
 
     def retrieve(self, query: str, k: int) -> list[str]:
         scores = self._bm25.get_scores(tokenize(query))
@@ -48,34 +49,39 @@ class BM25Retriever:
 
     def fingerprint(self) -> str:
         return hashlib.sha256(json.dumps({
-            "class": "BM25Okapi", "k1": 1.5, "b": 0.75,
+            "class": "BM25Okapi", "k1": self._k1, "b": self._b,
             "tokenizer": "lower-alnum", "corpus": self._corpus_sha,
         }, sort_keys=True).encode()).hexdigest()
 
 
 class HybridRetriever:
-    """reciprocal rank fusion of two child retrievers. pure composition."""
-
-    name = "hybrid"
+    """reciprocal rank fusion of two child retrievers. pure composition.
+    dense_weight w splits the arms: bm25 contributes (1-w), dense contributes w;
+    0.5 is classic unweighted rrf (a common scale, same ordering)."""
 
     def __init__(self, bm25: Retriever, dense: Retriever,
-                 fusion_depth: int = 60, rrf_k: int = 60):
-        self._children = [bm25, dense]
+                 fusion_depth: int = 60, rrf_k: int = 60,
+                 dense_weight: float = 0.5):
+        self.name = "hybrid" if dense_weight == 0.5 else f"hybrid@w{dense_weight:g}"
+        self._weighted = [(bm25, 1.0 - dense_weight), (dense, dense_weight)]
         self._fusion_depth = fusion_depth
         self._rrf_k = rrf_k
+        self._dense_weight = dense_weight
 
     def retrieve(self, query: str, k: int) -> list[str]:
         scores: dict[str, float] = {}
-        for child in self._children:
+        for child, weight in self._weighted:
             ranking = child.retrieve(query, self._fusion_depth)
             for rank, doc_id in enumerate(ranking, start=1):  # 1-based rank
-                scores[doc_id] = scores.get(doc_id, 0.0) + 1.0 / (self._rrf_k + rank)
+                scores[doc_id] = (scores.get(doc_id, 0.0)
+                                  + weight / (self._rrf_k + rank))
         order = sorted(scores, key=lambda d: (-scores[d], d))
         return order[:k]
 
     def fingerprint(self) -> str:
         return hashlib.sha256(json.dumps({
             "class": "HybridRetriever",
-            "children": [c.fingerprint() for c in self._children],
+            "children": [c.fingerprint() for c, _ in self._weighted],
             "rrf_k": self._rrf_k, "fusion_depth": self._fusion_depth,
+            "dense_weight": self._dense_weight,
         }, sort_keys=True).encode()).hexdigest()
