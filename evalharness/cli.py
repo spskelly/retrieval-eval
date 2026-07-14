@@ -18,7 +18,7 @@ from evalharness.llm import anthropic_complete
 from evalharness.mining import mine_confusers
 from evalharness.report import render_comparison, render_report
 from evalharness.retriever import BM25Retriever, HybridRetriever
-from evalharness.review import review_candidates
+from evalharness.review import label_candidates, review_candidates
 from evalharness.runner import run_eval
 from evalharness.snapshot import check_gates, diff_runs
 
@@ -146,7 +146,11 @@ def _cmd_mine_confusers(args) -> int:
 
 
 def _cmd_review(args) -> int:
-    candidates = json.loads(Path(args.candidates).read_text(encoding="utf-8"))
+    if args.audit:
+        candidates = label_candidates(_load_json(args.audit))
+        print(f"{len(candidates)} suspect gold labels to review")
+    else:
+        candidates = json.loads(Path(args.candidates).read_text(encoding="utf-8"))
     examples = load_golden_set(Path(args.dataset))
     updated = review_candidates(candidates, examples, reviewer=args.reviewer,
                                 today=date.today().isoformat())
@@ -247,7 +251,9 @@ def main(argv: list[str] | None = None) -> int:
     p.set_defaults(fn=_cmd_mine_confusers)
 
     p = sub.add_parser("review", help="interactively approve candidates into the golden set")
-    p.add_argument("--candidates", required=True)
+    g = p.add_mutually_exclusive_group(required=True)
+    g.add_argument("--candidates")
+    g.add_argument("--audit", help="audit verdicts file; reviews its suspect gold labels")
     p.add_argument("--dataset", required=True)
     p.add_argument("--reviewer", required=True)
     p.set_defaults(fn=_cmd_review)

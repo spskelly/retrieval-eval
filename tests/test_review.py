@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from evalharness.dataset import load_golden_set
-from evalharness.review import review_candidates
+from evalharness.review import label_candidates, review_candidates
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -55,3 +55,48 @@ def test_quit_stops_early():
                                today="2026-07-12", ask=scripted(["q"]),
                                say=lambda *a: None)
     assert sorted(result, key=lambda e: e.query_id) == examples()
+
+
+LABEL = {"kind": "label", "query_id": "q1",
+         "note": "gold doc is about orbits, query asks about octopus hearts"}
+
+
+def test_approved_label_candidate_drops_the_example():
+    result = review_candidates([LABEL], examples(), reviewer="shawn",
+                               today="2026-07-13", ask=scripted(["y"]),
+                               say=lambda *a: None)
+    assert "q1" not in {e.query_id for e in result}
+
+
+def test_rejected_label_candidate_keeps_the_example():
+    before = examples()
+    result = review_candidates([LABEL], before, reviewer="shawn",
+                               today="2026-07-13", ask=scripted(["n"]),
+                               say=lambda *a: None)
+    assert sorted(result, key=lambda e: e.query_id) == before
+
+
+def test_label_review_shows_query_and_note(capsys):
+    prompts = []
+
+    def ask(prompt):
+        prompts.append(prompt)
+        return "n"
+
+    review_candidates([LABEL], examples(), reviewer="shawn",
+                      today="2026-07-13", ask=ask, say=print)
+    out = capsys.readouterr().out
+    assert "octopus hearts" in out          # the audit note is shown
+    assert "drop" in prompts[0].lower()     # the question names the action
+
+
+def test_label_candidates_filters_suspect_verdicts():
+    verdicts = [
+        {"query_id": "q1", "gold_label_suspect": True, "retrieval_defensible": False,
+         "note": "gold looks unrelated", "auditor": "m", "gold_rank": None},
+        {"query_id": "q2", "gold_label_suspect": False, "retrieval_defensible": True,
+         "note": "clean", "auditor": "m", "gold_rank": 7.0},
+    ]
+    cands = label_candidates(verdicts)
+    assert cands == [{"kind": "label", "query_id": "q1",
+                      "note": "gold looks unrelated"}]
