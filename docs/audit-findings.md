@@ -32,7 +32,10 @@ of the score and routes it to human review instead. SciFact is also a
 claim-verification dataset, so its "queries" are scientific claims and gold
 documents are abstracts that provide evidence for or against them. A judgment
 that leans on topical overlap will call some genuinely-correct evidential labels
-"tangential." Read the 42 as a re-review queue, not 42 confirmed bad labels.
+"tangential." Read the flagged labels as a re-review queue, not as confirmed bad
+labels; the section "Caveat: the audit flags, it does not correct" below shows
+why most are methodology mismatches against faithfully-converted expert
+annotations, not errors.
 
 ## The 15 defensible retrievals
 
@@ -121,6 +124,35 @@ An eval that reports 0.652 and stops hides that. An eval that surfaces the 74,
 triages them deterministically, and offers an optional second opinion, while
 keeping the human in the loop for anything that would change the data, treats the
 golden set as something to be maintained, not trusted blindly.
+
+## Caveat: the audit flags, it does not correct, and here is why that matters
+
+It is tempting to read "43 gold labels suspect" and bulk-drop those examples to
+"clean" the eval. Do not. Two facts make that a mistake:
+
+1. **The labels are expert annotations, faithfully converted.** This golden set
+   reproduces the upstream SciFact expert qrels
+   (`data/scifact/raw/scifact/qrels/test.tsv`) with zero mismatches. A "suspect"
+   verdict is therefore not a conversion bug; it is one general-purpose model
+   disagreeing with domain annotators who had the citation context the model
+   lacks.
+2. **SciFact's construction guarantees low topical overlap.** Each query is a
+   synthetic claim that annotators wrote FROM a source paper, and the gold doc
+   is that source. So the surface words often barely match even when the label
+   is correct. Claim 1196, "the availability of safe places to study is
+   effective at decreasing homelessness," is gold-labeled to a longitudinal
+   study on the mental health of homeless children after rehousing. Topically
+   distant, correctly labeled. The audit prompt compares surface topics and so
+   calls it unrelated; it does not know the labeling methodology.
+
+The consequence for anyone tuning retrievers against this set: the audit is a
+re-review queue, not a delete list. Neither the tool's author nor a stronger
+model should override expert labels wholesale on an LLM's topical judgment. If a
+genuine conversion or annotation error is ever found, it goes through the human
+`review --audit` queue one example at a time, with provenance recording who
+made the call. The default action on a flag is a second human look, not an edit.
+This is the same principle as keeping the LLM out of the score, applied one
+level up: the model can point, but it cannot silently rewrite the ground truth.
 
 ## Reproducing this
 

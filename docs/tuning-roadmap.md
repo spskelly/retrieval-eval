@@ -29,18 +29,32 @@ the dev number, is the one that goes in a findings doc. Expect the holdout
 number to be a little worse than dev; that shrinkage is normal (regression to
 the mean), not a bug.
 
-**W3. Label noise puts a ceiling on measurable gains.** The audit pass flagged
-42 of 300 gold labels as suspect. Some fraction of "misses" are the retriever
-being right against a wrong label. Until labels are cleaned, small
-improvements (1-2 points) are partly unmeasurable, and tuning can drift toward
-matching bad labels. This is why label repair is Phase 1, not an afterthought.
+**W3. Do not "repair" expert labels; the audit misreads the task.** Earlier
+drafts of this roadmap called for dropping the ~43 gold labels the audit pass
+flagged as suspect. That was wrong, and the reason is important. Our 300-query
+golden set reproduces the upstream SciFact expert qrels with ZERO mismatches
+(verified against `data/scifact/raw/scifact/qrels/test.tsv`), so a "suspect"
+verdict is not a conversion bug; it is one general-purpose model disagreeing
+with domain annotators who had the citation context. Worse, SciFact is a
+claim-verification set: each query is a synthetic claim annotators WROTE FROM a
+source paper, and the gold doc is that source. The surface topics often barely
+overlap (claim 1196, "safe places to study decreasing homelessness," is gold to
+a longitudinal study on homeless children's mental health), which is exactly
+what makes the audit call it unrelated. The audit compares surface topics; it
+does not know the labeling methodology. Neither the tool's author nor an LLM
+should override expert annotations wholesale on that basis. The audit stays
+valuable as a flag ("defensible miss"), never as an auto-applied edit. If a
+genuine conversion or annotation error ever surfaces, it goes through the same
+human `review` queue one at a time, not a bulk drop. Practical consequence: the
+label-noise ceiling on measurable gains is smaller than a raw "43 suspects"
+count implies, because most of those are methodology mismatches, not errors.
 
 **W4. Any golden-set change invalidates every baseline.** `dataset_sha` is a
 hash of the full golden set, and `compare`/`diff` refuse or warn across
-mismatched datasets, by design. Fixing labels or splitting dev/holdout changes
-the sha, so all five committed baselines stop being comparable to new runs.
-Consequence for ordering: fix labels FIRST, then split, then re-baseline once.
-Doing it in the other order means re-baselining twice.
+mismatched datasets, by design. Splitting dev/holdout changes the sha, so all
+five committed baselines stop being comparable to new runs. Since we are NOT
+touching labels (W3), the only golden-set change is the split, so re-baselining
+happens exactly once, right after the split.
 
 **W5. One structural change per branch; parameter values are not branches.**
 Sweeping `rrf_k` or `k1` is many runs of the same code, not many branches.
@@ -69,25 +83,31 @@ ignores effect sizes), which is the right bias for promotion decisions.
 
 ## Phase 1: improve the eval itself
 
-The instrument before the instrumented. All of this is free (no API cost
-except optional genq/audit LLM calls).
+The instrument before the instrumented. This is free (no API cost). Note the
+scope change from earlier drafts: we do NOT repair labels (see W3, the labels
+are expert-grade), so Phase 1 is now just the split plus a one-time re-baseline.
 
-1. **Repair the 42 suspect labels.** Run them through the existing `review`
-   queue against the audit verdicts; correct or confirm each, with provenance
-   recording the reviewer. Expect every retriever's absolute numbers to shift
-   (either direction); relative comparisons should mostly survive.
-2. **Split dev/holdout.** Deterministic split by query_id (e.g. hash parity or
-   sorted alternation, not random, so the split is reproducible from the
-   file): ~200 dev / ~100 holdout, written as `golden-dev.jsonl` and
-   `golden-holdout.jsonl`. All tuning runs use dev; holdout runs happen only
-   at promotion time.
-3. **Re-baseline once.** Re-run all five retrievers on the repaired dev set,
-   commit as the new `baselines/dev_*.json`. These are what every experiment
-   gates against.
+1. **Split dev/holdout.** `evalharness split data/scifact/golden.jsonl --dev
+   data/scifact/golden-dev.jsonl --holdout data/scifact/golden-holdout.jsonl`.
+   Deterministic by sorted query_id (every nth to holdout, `--holdout-every`,
+   default 3), reproducible byte-for-byte, no randomness. All tuning runs use
+   dev; holdout is touched only at promotion time.
+2. **Re-baseline once.** Re-run all five retrievers on the dev set, commit as
+   `baselines/dev_*.json`. These are what every experiment gates against. The
+   original full-set baselines stay as the published comparison; dev baselines
+   are the tuning reference.
+3. **(Optional, keep as a flag not an action) triage the audit's 43 suspects.**
+   The discriminating question for each is "does the gold abstract plausibly
+   source this claim" (reading comprehension), not "is the science correct"
+   (expertise). A triage pass can separate genuine errors from methodology
+   mismatches and surface only real errors to a human. Any survivor goes
+   through `review --audit` one at a time. Expect few or none; this is a
+   documentation exercise, not a label-cleaning one.
 4. **(Later, optional) grow and type the query set.** genq-generated
    factoid/synthesis/ambiguous questions, human-reviewed as always, make the
    per-query-type report tables informative and thicken the thin margin from
-   W1. More queries is the only real cure for eval-set smallness.
+   W1. More queries is the only real cure for eval-set smallness, and unlike
+   label repair it adds signal without touching expert annotations.
 
 ## Phase 2: same embeddings, free levers
 
