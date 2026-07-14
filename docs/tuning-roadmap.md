@@ -40,10 +40,20 @@ Everything through "tooling" below is DONE and committed to master (through
   recommended hybrid operating point recorded in the findings doc.
 - `scripts/signtest.py` for per-query win/loss + sign test between run files.
 
-**Remaining:** Phase 2 structural branches (tokenizer stopwords+stemming,
-confidence-gated fusion), both optional given fusion's confirmed ceiling, and
-Phase 3 (text-embedding-3-large embed run, ~$0.20, needs user go-ahead and an
-API key).
+**Also done (2026-07-13, later the same day):**
+- CI validated: first Actions run green (pytest + cross-OS mini gate).
+- Query set expanded to all 1,109 SciFact queries (test 300 + train 809,
+  `scripts/build_golden_full.py`); new split 740 dev / 369 holdout; embed
+  gained incremental cache extension so old vectors stay byte-identical.
+- Phase 3 DONE and PROMOTED: text-embedding-3-large cache committed
+  (`embeddings-3large`, 3072-wide); dense-3large@3072 confirmed on holdout
+  (+0.0501 vs small@1536, 84/38, p<1e-4). Ladder result: large@256 ties
+  small@1536 exactly. New retriever to beat: dense-3large@3072.
+
+**Remaining:** reranker implementation per `docs/reranker-design.md` (needs a
+provider decision + ~$3 one-time scoring); tokenizer stemming branch
+(optional, tunes the weaker arm); gated fusion (deferred, ceiling shrank
+further under 3-large).
 
 ## Warnings, all of them, up front
 

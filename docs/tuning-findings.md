@@ -84,11 +84,54 @@ does not produce a better retriever than dense alone.**
     # score any run: python scripts/signtest.py BASELINE.json RUN.json...
     # holdout: swap golden-dev.jsonl for golden-holdout.jsonl, one run per candidate
 
+## Phase 3 (same day): expanded query set and text-embedding-3-large. PROMOTED.
+
+Two instrument/model changes landed together, both run after the sweeps above:
+
+**Query set expanded 300 -> 1,109.** The golden set had used only the BEIR
+SciFact test split; the train split carries 809 more queries with the same
+expert qrels. `scripts/build_golden_full.py` merges them into
+`data/scifact/golden-full.jsonl` (golden.jsonl stays the published-comparable
+test set). New split: 740 dev / 369 holdout. The embed step gained incremental
+cache extension (old rows verified byte-identical) so growing the query set
+does not invalidate the committed cache. At 740 dev queries, effects that were
+unresolvable at 200 become measurable: the tuned hybrid operating point from
+Experiment 2 shows +0.0172 vs dense@1536, 121/94, p=0.076 (same direction,
+still short of significance; still not promoted).
+
+**text-embedding-3-large, dimension ladder on test-300** (vs small@1536 at
+0.7296):
+
+| config | ndcg@10 | W/L vs small@1536 | p |
+|---|---|---|---|
+| 3large@256 | 0.7295 | 52/57 | 0.70 (tie) |
+| 3large@768 | 0.7663 | 67/32 | 0.0006 |
+| 3large@1536 | 0.7701 | 66/29 | 0.0002 |
+| 3large@3072 | 0.7772 | 73/29 | <0.0001 |
+
+Holdout confirmation (369 queries, one shot): **3large@3072 vs small@1536
++0.0501, W/L 84/38, p < 0.0001. PROMOTED.** The biggest single improvement of
+the project, exactly as the roadmap predicted, and the first change to survive
+holdout.
+
+Two practically useful side results:
+- **large@256 ties small@1536 exactly** (0.7295 vs 0.7296). For vector-store
+  sizing: the large model at one sixth the vector width matches the small
+  model's quality. Same-storage comparison (1536 wide): large 0.7701 vs small
+  0.7296.
+- **Fusion loses value as the dense arm improves.** Tuned hybrid on 3-large
+  arms scores 0.7689 on expanded dev, below dense-3large alone (0.7759). The
+  13-query lexical niche BM25 served under the small model has largely been
+  absorbed by the better encoder. Reranking, not fusion, is the remaining
+  ordering lever.
+
 ## What this sets up
 
 - Phase 2 structural levers (tokenizer stopwords+stemming branch,
   confidence-gated fusion) remain open; gated fusion's ceiling is now better
   understood since plain fusion at the right operating point already trails
   dense.
-- Phase 3 (text-embedding-3-large) is the next likely real gain; it lands
-  into a tuned fusion operating point and a split eval.
+- Phase 3 landed same-day (see above); dense-3large@3072 is the new retriever
+  to beat (0.7772 test-300, 0.7829 full-holdout).
+- Next lever: reranking the top-k shortlist (see docs/reranker-design.md);
+  gated fusion is deferred, its ceiling shrank further with the 3-large arm.
