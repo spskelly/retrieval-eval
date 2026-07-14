@@ -50,10 +50,10 @@ Everything through "tooling" below is DONE and committed to master (through
   (+0.0501 vs small@1536, 84/38, p<1e-4). Ladder result: large@256 ties
   small@1536 exactly. New retriever to beat: dense-3large@3072.
 
-**Remaining:** reranker implementation per `docs/reranker-design.md` (needs a
-provider decision + ~$3 one-time scoring); tokenizer stemming branch
-(optional, tunes the weaker arm); gated fusion (deferred, ceiling shrank
-further under 3-large).
+**Remaining:** reranker implementation per `docs/reranker-design.md`
+(decided: local cross-encoder, torch as a `[rerank]` optional extra, $0
+scoring); tokenizer stemming branch (optional, tunes the weaker arm); gated
+fusion (deferred, ceiling shrank further under 3-large).
 
 ## Warnings, all of them, up front
 

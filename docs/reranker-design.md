@@ -39,21 +39,39 @@ Everything the embedding cache bought us transfers:
    manifest (model, provider, top_n, base fingerprint, n_pairs, date).
    ~55k pairs for 1,109 queries x top-50; a few MB of json, committed.
 
-## Provider decision (open, needs a call)
+## Provider decision: local cross-encoder (DECIDED 2026-07-13)
 
-The design line so far is "single embed backend, no torch." A reranker adds
-a second model dependency no matter what; the options:
+Options considered:
 
 | option | cost for 1,109 q x 50 docs | notes |
 |---|---|---|
-| Cohere rerank-v3.5 | ~$2-3 one-time | purpose-built, best quality/$ |
+| local cross-encoder (torch) | $0, minutes on GPU | no vendor, re-scorable forever |
+| Cohere rerank-v3.5 | ~$2-3 one-time | model can be deprecated out from under the cache |
 | Voyage rerank-2 | similar | same shape |
-| LLM listwise (existing llm.py, claude) | ~$10-25 one-time | no new provider; slower, noisier |
-| local cross-encoder (torch) | $0 | breaks the no-torch line, worst fit |
+| LLM listwise (existing llm.py) | ~$10-25 one-time | slowest, noisiest: free-text output, position bias, uncalibrated scores |
 
-Recommendation: a dedicated rerank API (Cohere or Voyage), added as a lazy
-import in the scoring step only, mirroring how openai is quarantined in
-embed.py. The LLM path is a defensible fallback that adds zero dependencies.
+**Decision: local cross-encoder.** No vendor, no key, no deprecation risk;
+with pinned open weights the scoring step is re-runnable by anyone forever,
+which fits the determinism thesis better than any API. Shawn explicitly
+prefers a torch dependency over another vendor.
+
+The "no torch" design line becomes "no torch at eval time": torch and
+sentence-transformers live in an optional extra (`pip install
+evalharness[rerank]`), lazy-imported inside `rerank-score` only, exactly how
+openai is quarantined in embed.py. Eval time stays numpy-only; CI and other
+machines read the committed cache and never need torch.
+
+Models (pin the HF revision in the manifest):
+- default: `BAAI/bge-reranker-v2-m3` (~568M params, ~2.3GB, near-API quality;
+  fits the 8GB laptop GPU, trivial on the 3090)
+- fast option: `cross-encoder/ms-marco-MiniLM-L-6-v2` (22M params, runs fine
+  on CPU; for iteration and tests)
+
+Local-inference caveats, absorbed by the existing design:
+- Float results can vary slightly across GPU/CPU/CUDA/batch size; the
+  committed cache (scores rounded to 6 decimals) stays the determinism
+  boundary, same as the embedding cache.
+- On the desktop, set HF_HOME to S: so model weights stay off the tight C:.
 
 ## Evaluation plan (when implemented)
 
@@ -66,7 +84,10 @@ is a complete cheap-index story.
 
 ## Not doing
 
-- Reranking at eval time via live API (breaks determinism and key-free runs).
+- Reranking at eval time (live API or live local model; both break
+  determinism and cache-only eval).
+- Rerank API vendors (Cohere/Voyage): rejected 2026-07-13, see decision
+  above. Revisit only if local quality disappoints on holdout.
 - Caching by (query_id, doc_id) instead of content hashes (silently wrong
   the moment a query or doc text changes).
 - Score normalization across models in one cache file (one cache per model,
