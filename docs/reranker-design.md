@@ -73,14 +73,26 @@ Local-inference caveats, absorbed by the existing design:
   boundary, same as the embedding cache.
 - On the desktop, set HF_HOME to S: so model weights stay off the tight C:.
 
-## Evaluation plan (when implemented)
+## Evaluation plan (when implemented): three-model bakeoff
 
-Base = dense-3large@3072. Score top-50 on golden-full once. Then, free:
-sweep top_n in {10, 20, 50} on dev (subsetting cached pairs), sign-test vs
-the dense baseline, one holdout shot for the winner. Also worth measuring:
-reranking dense@256 candidates, since if rerank recovers the full-width
-quality at 256-wide storage, that plus the large@256-ties-small@1536 result
-is a complete cheap-index story.
+The rerank model is itself a swept variable, one cache per model, and local
+scoring makes each additional model GPU-minutes, not dollars. Bracket:
+
+- `cross-encoder/ms-marco-MiniLM-L-6-v2` (22M, CPU-ok): the floor; is a tiny
+  2021-era reranker already enough on short abstracts?
+- `BAAI/bge-reranker-v2-m3` (568M): the expected default.
+- `Qwen3-Reranker-0.6B` (600M): the newest generation at laptop-fit size
+  (the 4B/8B variants are 3090-only follow-ups if 0.6B wins).
+
+Base = dense-3large@3072. Score top-50 on golden-full once per model. Then,
+free: sweep top_n in {10, 20, 50} on dev (subsetting cached pairs),
+sign-test every (model, top_n) vs the dense baseline, one holdout shot for
+the single declared winner (W2 applies to model selection exactly as to
+parameter cells). Runs self-label as e.g. `rerank@minilm(dense3large@3072,
+top50)`; fingerprints hash (base fp, model + pinned revision, cache hash,
+top_n). Also worth measuring: reranking dense@256 candidates, since if
+rerank recovers full-width quality at 256-wide storage, that plus
+large@256-ties-small@1536 is a complete cheap-index story.
 
 ## Not doing
 
