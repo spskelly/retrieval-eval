@@ -1,0 +1,142 @@
+# Tuning roadmap: solidify the eval, then improve the retrievers
+
+Written 2026-07-13, immediately after the first five-way comparison
+(`docs/comparison-findings.md`). Current state: bm25 0.652, dense@256 0.692,
+dense@768 0.721, dense@1536 0.730, hybrid 0.722 nDCG@10 on the 300-query
+SciFact golden set, all committed as baselines and reproducible key-free.
+
+The ordering below is deliberate: improve the measuring instrument first, then
+tune against it. Tuning retrievers against a noisy or unsplit eval set
+produces numbers that go up without retrieval getting better, and the whole
+point of this project is that its numbers mean something.
+
+## Warnings, all of them, up front
+
+**W1. Eval-set overfitting.** 300 queries is small. Repeatedly tuning knobs
+against all 300 until the aggregate improves will eventually fit the noise in
+those specific queries rather than improve retrieval. The margin where
+experiments differ is thin (219 of 300 queries scored identically at 256 vs
+1536 dims), so a handful of noise-flips can masquerade as a win. The defense
+is a dev/holdout split: tune on dev only, confirm on holdout only when
+declaring a result, never iterate on holdout.
+
+**W2. The sweep inflation problem (multiple comparisons).** When a grid sweep
+tries 15 configurations and you pick the best dev score, that best score is
+biased upward: partly real quality, partly luck of the draw on those queries.
+The more configs tried, the bigger the inflation. This is why the winner of
+any sweep must be confirmed on the holdout, and why the holdout number, not
+the dev number, is the one that goes in a findings doc. Expect the holdout
+number to be a little worse than dev; that shrinkage is normal (regression to
+the mean), not a bug.
+
+**W3. Label noise puts a ceiling on measurable gains.** The audit pass flagged
+42 of 300 gold labels as suspect. Some fraction of "misses" are the retriever
+being right against a wrong label. Until labels are cleaned, small
+improvements (1-2 points) are partly unmeasurable, and tuning can drift toward
+matching bad labels. This is why label repair is Phase 1, not an afterthought.
+
+**W4. Any golden-set change invalidates every baseline.** `dataset_sha` is a
+hash of the full golden set, and `compare`/`diff` refuse or warn across
+mismatched datasets, by design. Fixing labels or splitting dev/holdout changes
+the sha, so all five committed baselines stop being comparable to new runs.
+Consequence for ordering: fix labels FIRST, then split, then re-baseline once.
+Doing it in the other order means re-baselining twice.
+
+**W5. One structural change per branch; parameter values are not branches.**
+Sweeping `rrf_k` or `k1` is many runs of the same code, not many branches.
+Branches are for changes that alter code in conflicting ways (tokenizer,
+fusion strategy). Keeping this straight is what makes parallel experiments
+consolidatable: every run file carries a fingerprint and dataset_sha, so runs
+from any branch or sweep can be compared as long as the dataset matches.
+
+**W6. Tuning BM25 changes hybrid's input.** Experiments interact: a better
+BM25 arm changes what fusion has to work with, so fusion conclusions drawn
+against default BM25 may not hold against tuned BM25. Sequence: tune the arms
+first, then re-run the fusion experiments against the tuned arms.
+
+**W7. The committed cache is model-specific.** `data/scifact/embeddings.*` is
+`text-embedding-3-small` at 1536 width. Every same-embeddings experiment below
+reads it for free. A different model means a new one-time embed run, a new
+cache (committed under a distinct name, e.g. `embeddings-3large`), and more
+repo weight. Keep the old cache: deleting it breaks reproducibility of every
+existing baseline.
+
+**W8. Significance discipline.** Report per-query win/loss counts and a sign
+test alongside any aggregate delta, as in the findings doc. A 0.5-point
+aggregate gain with a 55/52 win/loss split is indistinguishable from noise;
+say so rather than shipping it as a win. The sign test is conservative (it
+ignores effect sizes), which is the right bias for promotion decisions.
+
+## Phase 1: improve the eval itself
+
+The instrument before the instrumented. All of this is free (no API cost
+except optional genq/audit LLM calls).
+
+1. **Repair the 42 suspect labels.** Run them through the existing `review`
+   queue against the audit verdicts; correct or confirm each, with provenance
+   recording the reviewer. Expect every retriever's absolute numbers to shift
+   (either direction); relative comparisons should mostly survive.
+2. **Split dev/holdout.** Deterministic split by query_id (e.g. hash parity or
+   sorted alternation, not random, so the split is reproducible from the
+   file): ~200 dev / ~100 holdout, written as `golden-dev.jsonl` and
+   `golden-holdout.jsonl`. All tuning runs use dev; holdout runs happen only
+   at promotion time.
+3. **Re-baseline once.** Re-run all five retrievers on the repaired dev set,
+   commit as the new `baselines/dev_*.json`. These are what every experiment
+   gates against.
+4. **(Later, optional) grow and type the query set.** genq-generated
+   factoid/synthesis/ambiguous questions, human-reviewed as always, make the
+   per-query-type report tables informative and thicken the thin margin from
+   W1. More queries is the only real cure for eval-set smallness.
+
+## Phase 2: same embeddings, free levers
+
+Everything here reads the committed cache. Zero API cost, seconds per run,
+fully parallelizable.
+
+| Lever | Change required | Expected effect | Ceiling / risk |
+|---|---|---|---|
+| Weighted RRF (`w` on dense arm) | promote weight + `rrf_k` to CLI flags | recover hybrid's 14 self-inflicted misses while keeping some of the 10 rescues | 13 uniquely-BM25 queries bound the upside; W2 applies to the sweep |
+| `rrf_k`, `fusion_depth` sweep | same flags | small; interacts with weight | pure sweep inflation territory, holdout mandatory |
+| BM25 `k1`, `b` sweep | promote to CLI flags | modest; `b` matters on variable-length abstracts | changes hybrid's input (W6) |
+| Tokenizer: stopwords + stemming | code change (branch) | the classic cheap lexical win on scientific text | alters BM25 fingerprint/corpus processing; needs its own branch and tests |
+| Confidence-gated fusion | code change (branch) | consult BM25 only when dense's top scores look unsure | ceiling is those same 13 queries; do after weighted RRF, if at all |
+| `--dim` operating point | none, flag exists | not a quality lever; a cost lever | dense@256 already keeps 95% of quality; decision, not experiment |
+
+Execution model: one setup commit adds the flags (weighted RRF, k1/b);
+parameter sweeps run as parallel processes with results consolidated by
+`compare`; the two structural changes (tokenizer, gated fusion) run as
+parallel worktree branches, each self-contained with tests and a dev run file.
+Consolidation = verify matching dataset_sha, sign-test each contender against
+the dev baseline, confirm survivors on holdout, merge winners, record losers'
+numbers before deleting their branches.
+
+## Phase 3: different embedding model
+
+The likely biggest single jump, and the least interesting one mechanically:
+it buys a better encoder rather than learning anything about fusion or
+lexical tuning. Doing Phase 2 first also means the new model lands into an
+already-tuned system and a cleaned eval.
+
+- **`text-embedding-3-large`** is the drop-in candidate: same API, same
+  Matryoshka property, `evalharness embed --model text-embedding-3-large`
+  works today with no code change. Costs roughly 6.5x small (~$0.20 for
+  SciFact, still trivial). Native width 3072 doubles the cache to ~34 MB
+  committed (W7); the dimension ladder experiment (256/768/1536/3072) is then
+  free and directly answers whether large-at-256 beats small-at-1536, which is
+  the practically interesting question for vector-store sizing.
+- **Non-OpenAI models** (Voyage, Cohere, local) were explicitly cut from the
+  design (single embed backend, no provider abstraction, no torch). Revisit
+  only if 3-large disappoints, and expect it to cost a design decision, not
+  just a flag.
+- Whatever the model, the eval side changes not at all: same cache format,
+  same determinism, same comparisons. That invariance is the harness working.
+
+## Definition of done for each experiment
+
+An experiment is reportable when it has: a branch or sweep script that
+reproduces it; a dev run file with fingerprint; win/loss counts and a sign
+test against the dev baseline; a holdout confirmation if promoted; and a line
+in a findings doc recording the result whether it won or lost. Negative
+results get recorded too; "we tried X and it lost by N" is exactly the kind of
+institutional memory this tool exists to keep.
