@@ -1,0 +1,94 @@
+# Phase 2 tuning findings: BM25 k1/b and hybrid fusion sweeps
+
+Run 2026-07-13 on the dev/holdout split (200 dev / 100 holdout, deterministic
+`split --holdout-every 3`). Dev baselines committed as `baselines/dev_*.json`
+(82e6d20). All runs read the committed embedding cache; zero API cost. Sign
+tests computed with `scripts/signtest.py` (per-query ndcg@10, two-sided exact
+binomial on non-tied queries).
+
+Protocol per the roadmap: sweep on dev only, declare one candidate, confirm
+once on holdout, record the result either way. Dev numbers below are for
+context; holdout numbers are the results.
+
+## Experiment 1: BM25 k1/b sweep. NOT PROMOTED.
+
+Grid: k1 in {0.6, 0.9, 1.2, 1.5, 2.0} x b in {0.25, 0.4, 0.6, 0.75, 0.8, 0.9,
+1.0}, 34 configs vs the default (k1=1.5, b=0.75; note the default is 1.5, not
+the 1.2 the roadmap example implied).
+
+Dev pattern: b <= 0.4 is consistently and significantly worse; every b >= 0.8
+config beat the baseline aggregate, supporting the "b matters on
+variable-length abstracts" guess. Dev-selected candidate: **k1=1.5, b=0.9**
+(+0.0124 ndcg@10, W/L 14/1, p=0.001; the whole b=0.9 column was positive, so
+it was not a lone lucky cell). Runner-up k1=0.6, b=0.9 had the biggest
+aggregate (+0.0270) but a 22/14 split at p=0.24, a W8 case: aggregate driven
+by a few large effects, not consistency.
+
+Holdout confirmation: **+0.0017, W/L 6/5, p=1.0. Does not replicate.**
+Textbook W2 shrinkage. BM25 stays at defaults. The lesson: a p=0.001 dev win
+selected from a 34-config grid can still be inflation; the holdout exists for
+exactly this.
+
+## Experiment 2: hybrid fusion sweep (dense-weight, rrf-k). SPLIT RESULT.
+
+Because BM25 tuning was not promoted, fusion ran against unchanged arms (W6
+satisfied trivially).
+
+Dev pattern (all vs dev baselines, dim 1536):
+- Down-weighting dense hurts hard: w in {0.2, 0.3, 0.4} all significantly
+  worse than default hybrid (p <= 0.001). Dense is the stronger arm.
+- Up-weighting helps mildly: w in {0.6, 0.7, 0.8} all positive, none
+  significant.
+- Sharper rank discounting helps clearly: rrf-k=20 beat default hybrid
+  (rrf-k=60) at +0.0115, W/L 15/1, p=0.0005; rrf-k=10 pushed the aggregate
+  higher still.
+- Best dev combo: **w=0.6, rrf-k=10** at 0.7514 (+0.0289 over dense@1536,
+  W/L 35/24, p=0.19; not significant vs dense even on dev).
+
+Holdout confirmation of w=0.6, rrf-k=10 (one shot, two questions):
+
+1. **vs default hybrid: +0.0258, W/L 14/4, p=0.031. CONFIRMED.** The
+   rrf-k=60 default discounts ranks too flatly for this corpus; k=10 with a
+   0.6 dense weight is a genuinely better fusion operating point.
+2. **vs dense@1536: -0.0120, W/L 15/17, p=0.86. NOT confirmed.** The +2.9
+   point dev margin evaporated; on holdout dense alone (0.7440) still edges
+   tuned hybrid (0.7320).
+
+Decision: hybrid's *recommended operating point* is now `--dense-weight 0.6
+--rrf-k 10`, recorded here rather than changed in code (defaults stay, so
+`hybrid` keeps meaning what the committed baselines mean). The headline
+conclusion is unchanged from the five-way comparison: **dense@1536 remains
+the retriever to beat; fusion tuning fixes hybrid's self-inflicted losses but
+does not produce a better retriever than dense alone.**
+
+## Holdout standings (100 queries, ndcg@10)
+
+| retriever | holdout ndcg@10 |
+|---|---|
+| dense@1536 | 0.7440 |
+| hybrid w=0.6 rrf-k=10 | 0.7320 |
+| bm25 k1=1.5 b=0.9 | 0.6764 |
+| bm25 default | 0.6747 |
+| hybrid default | 0.7062 |
+
+## Reproduce
+
+    evalharness split data/scifact/golden.jsonl \
+      --dev data/scifact/golden-dev.jsonl \
+      --holdout data/scifact/golden-holdout.jsonl --holdout-every 3
+    C="--corpus data/scifact/corpus.jsonl --dataset data/scifact/golden-dev.jsonl"
+    E="--embeddings data/scifact/embeddings --dim 1536"
+    # sweeps: bm25 --k1 {0.6,0.9,1.2,1.5,2.0} --b {0.25,0.4,0.6,0.75,0.8,0.9,1.0}
+    # hybrid --dense-weight {0.2..0.8} at rrf-k 60; --rrf-k {5,10,20,40,100,200};
+    # combos w{0.6,0.7,0.8} x k{10,20}
+    # score any run: python scripts/signtest.py BASELINE.json RUN.json...
+    # holdout: swap golden-dev.jsonl for golden-holdout.jsonl, one run per candidate
+
+## What this sets up
+
+- Phase 2 structural levers (tokenizer stopwords+stemming branch,
+  confidence-gated fusion) remain open; gated fusion's ceiling is now better
+  understood since plain fusion at the right operating point already trails
+  dense.
+- Phase 3 (text-embedding-3-large) is the next likely real gain; it lands
+  into a tuned fusion operating point and a split eval.
