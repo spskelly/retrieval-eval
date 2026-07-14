@@ -125,26 +125,42 @@ Two practically useful side results:
   absorbed by the better encoder. Reranking, not fusion, is the remaining
   ordering lever.
 
-## Reranker bakeoff, leg 1 of 3: MiniLM. NEGATIVE, decisively.
+## Reranker bakeoff (2026-07-14): three models, none promoted.
 
-First result from the reranker built per docs/reranker-design.md (committed
-cache `data/scifact/rerank-minilm`, 55,250 pair scores over dense-3large@3072
-top-50 on golden-full, scored on CPU). On the 740-query expanded dev set, vs
-dense-3large@3072 at 0.7759:
+Full three-model bakeoff per docs/reranker-design.md. All three committed
+caches score the same 55,250 (query, doc) pairs: dense-3large@3072 top-50 on
+golden-full. MiniLM scored on CPU; bge and Qwen on the 4070 with --fp16.
+Dev = 740 queries, vs dense-3large@3072 at 0.7759:
 
 | config | ndcg@10 | W/L | p |
 |---|---|---|---|
 | rerank@MiniLM top10 | 0.7505 (-0.0254) | 96/158 | 0.0001 |
 | rerank@MiniLM top20 | 0.7431 (-0.0328) | 107/177 | <0.0001 |
 | rerank@MiniLM top50 | 0.7215 (-0.0544) | 98/184 | <0.0001 |
+| rerank@bge-v2-m3 top10 | 0.7805 (+0.0046) | 116/125 | 0.61 |
+| rerank@bge-v2-m3 top20 | 0.7744 (-0.0015) | 125/141 | 0.36 |
+| rerank@bge-v2-m3 top50 | 0.7616 (-0.0143) | 119/148 | 0.09 |
+| rerank@Qwen3-0.6B top10 | 0.7929 (+0.0170) | 118/91 | 0.072 |
+| rerank@Qwen3-0.6B top20 | 0.7918 (+0.0159) | 130/105 | 0.12 |
+| rerank@Qwen3-0.6B top50 | 0.7903 (+0.0144) | 133/110 | 0.16 |
 
-`cross-encoder/ms-marco-MiniLM-L-6-v2` (22M params, 2021) significantly
-DEGRADES a modern strong bi-encoder at every depth, and monotonically: the
-deeper the rerank window, the more chances the weak model gets to demote the
-gold doc. Cross-encoder architecture alone buys nothing; model quality is
-doing the work. No holdout run (nothing to promote). Remaining legs
-(bge-reranker-v2-m3, Qwen3-Reranker-0.6B) need the GPU (laptop NVIDIA driver
-currently broken) or the desktop 3090.
+The model-generation gradient is clean: MiniLM (22M, 2021) actively destroys
+a strong bi-encoder's ordering, monotonically worse with depth;
+bge-v2-m3 (568M, 2024) is a wash; Qwen3-0.6B (2025) is positive at every
+depth with no depth decay. Cross-encoder architecture buys nothing by
+itself; model quality is everything.
+
+Holdout confirmation of the declared candidate (Qwen3 top10, best of nine
+configs, so maximal W2 exposure): **-0.0037, W/L 44/59, p=0.17. NOT
+confirmed; not promoted.** The +1.7-point dev margin evaporated entirely,
+the project's third and largest sweep-inflation catch.
+
+Bakeoff conclusion: on chunk-sized scientific abstracts, a strong 2025
+bi-encoder's top-10 ordering is already at parity with sub-1B local
+cross-encoder judgment. Reranking is not where this corpus's headroom lives.
+**dense-3large@3072 stands as champion.** The negative result is the
+finding; every leg is reproducible offline from the committed caches, and
+the bakeoff cost $0 in API spend.
 
 ## What this sets up
 

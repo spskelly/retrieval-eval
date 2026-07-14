@@ -56,10 +56,15 @@ Everything through "tooling" below is DONE and committed to master (through
 degrades dense-3large at every top_n (findings doc). Committed cache:
 `data/scifact/rerank-minilm`.
 
-**Remaining:** bakeoff legs 2-3 (bge-reranker-v2-m3 scoring in progress,
-Qwen3-Reranker-0.6B queued; GPU now working after laptop driver fix), one
-holdout shot for the winner if any beats dense-3large; tokenizer stemming
-branch (optional); gated fusion (deferred).
+**Also done (2026-07-14): reranker bakeoff COMPLETE, none promoted.** Three
+caches committed (minilm / bge-v2-m3 / qwen3-0.6b, 55,250 pairs each).
+MiniLM harmful, bge a wash, Qwen3 dev-positive (+0.017, p=0.07) but FAILED
+holdout (-0.004, p=0.17) - third sweep-inflation catch. dense-3large@3072
+remains champion. Full table in docs/tuning-findings.md.
+
+**Remaining:** tokenizer stemming branch (optional); gated fusion
+(deferred); larger rerankers (Qwen3-4B/8B on the desktop 3090) only if the
+Qwen trend justifies revisiting.
 
 ## Warnings, all of them, up front
 
