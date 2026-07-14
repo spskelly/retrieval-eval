@@ -50,10 +50,16 @@ Everything through "tooling" below is DONE and committed to master (through
   (+0.0501 vs small@1536, 84/38, p<1e-4). Ladder result: large@256 ties
   small@1536 exactly. New retriever to beat: dense-3large@3072.
 
-**Remaining:** reranker implementation per `docs/reranker-design.md`
-(decided: local cross-encoder, torch as a `[rerank]` optional extra, $0
-scoring); tokenizer stemming branch (optional, tunes the weaker arm); gated
-fusion (deferred, ceiling shrank further under 3-large).
+**Also done (2026-07-14):** reranker implemented per
+`docs/reranker-design.md` (rerank.py, `rerank-score`, `run --rerank`,
+`[rerank]` extra; 109 tests). Bakeoff leg 1 (MiniLM-L6) decisively NEGATIVE:
+degrades dense-3large at every top_n (findings doc). Committed cache:
+`data/scifact/rerank-minilm`.
+
+**Remaining:** bakeoff legs 2-3 (bge-reranker-v2-m3 scoring in progress,
+Qwen3-Reranker-0.6B queued; GPU now working after laptop driver fix), one
+holdout shot for the winner if any beats dense-3large; tokenizer stemming
+branch (optional); gated fusion (deferred).
 
 ## Warnings, all of them, up front
 

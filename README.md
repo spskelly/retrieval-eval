@@ -39,11 +39,13 @@ Gate a new run against a committed baseline:
 
 Three retriever types share the same protocol: `bm25` (lexical), `dense`
 (embedding cosine, selectable dimension), and `hybrid` (reciprocal rank fusion
-of both). The full SciFact comparison runs with no OpenAI key:
-`data/scifact/embeddings.*` is a committed full-width (1536) cache, and
-`--dim` derives any smaller dimension from it at load time (Matryoshka
-truncate + renormalize), so the quality-vs-size tradeoff is measured, not
-asserted.
+of both), plus `--rerank` to wrap any of them in a cross-encoder reranker
+(below). The full SciFact comparison runs with no OpenAI key: the repo
+commits two embedding caches, `data/scifact/embeddings.*`
+(text-embedding-3-small, 1536-wide) and `data/scifact/embeddings-3large.*`
+(text-embedding-3-large, 3072-wide), and `--dim` derives any smaller
+dimension from either at load time (Matryoshka truncate + renormalize), so
+the quality-vs-size tradeoff is measured, not asserted.
 
     evalharness fetch-scifact --out data/scifact
     evalharness run --retriever bm25   --corpus data/scifact/corpus.jsonl --dataset data/scifact/golden.jsonl --out runs/bm25.json
@@ -62,6 +64,48 @@ nothing at eval time touches a model or the network):
 Determinism holds for dense too: eval-time scoring is numpy over committed
 vectors, with cosine scores rounded to 6 decimals before ranking so
 platform-level float noise can never flip a near-tie across machines.
+
+## Reranking
+
+The same cache thesis, one layer up: reranker scores depend only on (model,
+query text, doc text), so a one-time local scoring step writes a committed
+content-addressed cache of (query, doc) pair scores, and eval time reads it
+with no model, no key, no network. The scorer is a local cross-encoder
+(`pip install -e .[rerank]`, the only torch consumer; pinned open weights,
+so unlike an API the cache is rebuildable by anyone, forever):
+
+    evalharness rerank-score --corpus corpus.jsonl --dataset golden.jsonl \
+      --retriever dense --embeddings data/scifact/embeddings-3large --dim 3072 \
+      --model BAAI/bge-reranker-v2-m3 --top-n 50 --out data/scifact/rerank-bge
+    evalharness run ... --rerank data/scifact/rerank-bge --rerank-top-n 20 --out runs/reranked.json
+
+Runs self-label (`rerank@bge-reranker-v2-m3(dense@3072,top20)`) and
+fingerprint the base retriever, model, revision, cache content, and depth,
+so no two configurations are ever silently conflated.
+
+## Results so far (SciFact test-300, nDCG@10)
+
+Full numbers, win/loss counts, and sign tests live in
+`docs/comparison-findings.md` and `docs/tuning-findings.md`; every result
+below was tuned on a dev split and the promoted ones confirmed once on a
+held-out split.
+
+| retriever | ndcg@10 |
+|---|---|
+| bm25 | 0.652 |
+| dense small@1536 | 0.730 |
+| dense 3large@256 | 0.730 (ties small@1536 at 1/6 the width) |
+| dense 3large@3072 | **0.777** (holdout-confirmed, the current champion) |
+
+Findings worth stealing: dense beats BM25 on scientific text with modern
+encoders (2021-era BEIR folklore says otherwise); RRF fusion helps a weak
+dense arm but subtracts from a strong one; a small dated cross-encoder
+(MiniLM-L6) actively degrades a strong bi-encoder's ordering at every depth;
+and the eval's own statistical power was the binding constraint until the
+query set grew from 300 to 1,109 expert-labeled queries. Scope note: SciFact
+abstracts are already chunk-sized, so chunking strategy is out of scope here
+by construction, not by oversight; measuring it would need a long-document
+corpus.
 
 ## Validity
 
