@@ -200,6 +200,24 @@ Round verdict: no promotion; dense-3large@3072 stands. The round's value is
 three measured answers (blend >> replace on dev; 256+rerank = full width;
 fusion is done) and a fourth inflation catch, the subtlest of the campaign.
 
+**Addendum (same day, user-directed second holdout shot): the cheap-index
+stack CONFIRMED in its own role.** The @256+blend parity claim got its own
+holdout consultation (the campaign's sixth; each one spends a little of the
+holdout's independence, noted for the ledger):
+
+- vs full-width champion: **-0.0048, W/L 48/55, p=0.55.** Dev said +0.0087,
+  holdout says -0.0048; two tiny gaps in opposite directions is what real
+  parity looks like at this sample size.
+- vs bare @256: **+0.0392, W/L 77/35, p=0.0001. CONFIRMED.** The first
+  reranking effect of the campaign to survive holdout. Bare @256 trails full
+  width by -0.0440 (p<1e-4); the blend erases that deficit entirely.
+
+Standing recommendation: dense-3large@3072 for maximum confirmed quality;
+**dense-3large@256 + Qwen3-0.6B blend (a=0.7, top-20) for storage-constrained
+deployments** - a 12x smaller index with no detectable quality loss on either
+split. The reranker's role on this corpus is now precisely characterized: it
+cannot improve a strong base's ordering, but it fully repairs a cheap one.
+
 ## What this sets up
 
 - Phase 2 structural levers (tokenizer stopwords+stemming branch,

@@ -341,6 +341,13 @@ code, .code {
       which is what a small real effect looks like below the power floor. Resolution paths: more holdout
       queries, or a larger reranker (Qwen3-4B/8B) that widens the effect.
     </p>
+    <p class="note">
+      A second, user-directed holdout shot then confirmed the cheap-index stack in its own role:
+      @256 + blend vs full width <span class="mono">-0.0048, 48/55, p=0.55</span> (parity holds; dev and holdout
+      gaps are tiny and point in opposite directions), and vs bare @256
+      <strong>+0.0392, 77/35, p=0.0001 — the first reranking effect of the campaign to survive holdout.</strong>
+      The reranker cannot improve a strong base, but it fully repairs a cheap one.
+    </p>
   </div>
 
   <h2><span class="n">08</span>What the holdout caught</h2>
@@ -361,12 +368,12 @@ code, .code {
   <h2><span class="n">09</span>Where this leaves the system</h2>
   <p>
     Champion: <strong>dense, text-embedding-3-large at 3072 dims</strong> (0.777 test-300, 0.783 full-holdout).
-    For storage-constrained deployments, two measured options: large@256 alone gives small@1536 quality at
-    one sixth the width, and @256 plus the local Qwen blend recovers full-width quality on a 12x-smaller
-    index (dev-level result). Fusion is a measured dead end; hard reranking below 1B params is too; the
-    blend is the one live thread, directionally positive on holdout but below the power floor. Remaining
-    open items: larger rerankers (Qwen3-4B/8B on the 3090), typed query growth via genq to raise that
-    floor, and an optional stemming branch.
+    Storage-constrained deployments now have a <strong>holdout-confirmed alternative</strong>: @256 plus the
+    local Qwen blend (top-20, &alpha;=0.7) runs a 12x-smaller index with no detectable quality loss on either
+    split, and its lift over bare @256 (+0.039, p=0.0001) is the campaign's only confirmed reranking effect.
+    Fusion is a measured dead end; hard reranking below 1B params is too; blend-over-strong-base is the one
+    live thread, directionally positive but below the power floor. Remaining open items: larger rerankers
+    (Qwen3-4B/8B on the 3090), typed query growth via genq to raise that floor, and an optional stemming branch.
   </p>
   <p class="note">
     Reproduce: every run reads committed caches (two embedding, three rerank) with no keys and no network;
