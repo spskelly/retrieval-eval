@@ -125,6 +125,27 @@ Two practically useful side results:
   absorbed by the better encoder. Reranking, not fusion, is the remaining
   ordering lever.
 
+## Reranker bakeoff, leg 1 of 3: MiniLM. NEGATIVE, decisively.
+
+First result from the reranker built per docs/reranker-design.md (committed
+cache `data/scifact/rerank-minilm`, 55,250 pair scores over dense-3large@3072
+top-50 on golden-full, scored on CPU). On the 740-query expanded dev set, vs
+dense-3large@3072 at 0.7759:
+
+| config | ndcg@10 | W/L | p |
+|---|---|---|---|
+| rerank@MiniLM top10 | 0.7505 (-0.0254) | 96/158 | 0.0001 |
+| rerank@MiniLM top20 | 0.7431 (-0.0328) | 107/177 | <0.0001 |
+| rerank@MiniLM top50 | 0.7215 (-0.0544) | 98/184 | <0.0001 |
+
+`cross-encoder/ms-marco-MiniLM-L-6-v2` (22M params, 2021) significantly
+DEGRADES a modern strong bi-encoder at every depth, and monotonically: the
+deeper the rerank window, the more chances the weak model gets to demote the
+gold doc. Cross-encoder architecture alone buys nothing; model quality is
+doing the work. No holdout run (nothing to promote). Remaining legs
+(bge-reranker-v2-m3, Qwen3-Reranker-0.6B) need the GPU (laptop NVIDIA driver
+currently broken) or the desktop 3090.
+
 ## What this sets up
 
 - Phase 2 structural levers (tokenizer stopwords+stemming branch,
