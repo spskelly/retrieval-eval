@@ -12,6 +12,9 @@ from evalharness.beir import SCIFACT_URL, convert_beir, fetch
 from evalharness.dataset import (dataset_sha, load_corpus, load_golden_set,
                                  save_corpus, save_golden_set)
 from evalharness.dense import DenseRetriever, load_cache, save_cache
+from evalharness.rerank import (RerankedRetriever, build_rerank_cache,
+                                crossencoder_score_fn, load_rerank_cache,
+                                save_rerank_cache)
 from evalharness.embed import build_cache, openai_embed_fn
 from evalharness.genq import generate_questions
 from evalharness.llm import anthropic_complete
@@ -27,6 +30,17 @@ def _load_json(path: str) -> dict:
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
+def _build_retriever(args, corpus):
+    if args.retriever == "bm25":
+        return BM25Retriever(corpus, k1=args.k1, b=args.b)
+    dense = DenseRetriever(corpus, load_cache(Path(args.embeddings)),
+                           dim=args.dim)
+    return (dense if args.retriever == "dense"
+            else HybridRetriever(BM25Retriever(corpus, k1=args.k1, b=args.b),
+                                 dense, rrf_k=args.rrf_k,
+                                 dense_weight=args.dense_weight))
+
+
 def _cmd_run(args) -> int:
     if args.retriever in ("dense", "hybrid") and not args.embeddings:
         print(f"error: --retriever {args.retriever} requires "
@@ -34,15 +48,11 @@ def _cmd_run(args) -> int:
         return 2
     corpus = load_corpus(Path(args.corpus))
     examples = load_golden_set(Path(args.dataset))
-    if args.retriever == "bm25":
-        retriever = BM25Retriever(corpus, k1=args.k1, b=args.b)
-    else:
-        dense = DenseRetriever(corpus, load_cache(Path(args.embeddings)),
-                               dim=args.dim)
-        retriever = (dense if args.retriever == "dense"
-                     else HybridRetriever(BM25Retriever(corpus, k1=args.k1, b=args.b),
-                                          dense, rrf_k=args.rrf_k,
-                                          dense_weight=args.dense_weight))
+    retriever = _build_retriever(args, corpus)
+    if args.rerank:
+        retriever = RerankedRetriever(retriever, corpus,
+                                      load_rerank_cache(Path(args.rerank)),
+                                      top_n=args.rerank_top_n)
     run = run_eval(retriever, examples, k=args.k, verify=args.verify)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -126,6 +136,40 @@ def _cmd_embed(args) -> int:
     save_cache(cache, Path(args.out), manifest)
     print(f"wrote {args.out}.npy ({cache.matrix.shape[0]} vectors, "
           f"dim {cache.native_dim})")
+    return 0
+
+
+def _cmd_rerank_score(args) -> int:
+    if args.retriever in ("dense", "hybrid") and not args.embeddings:
+        print(f"error: --retriever {args.retriever} requires "
+              "--embeddings <cache prefix>")
+        return 2
+    corpus = load_corpus(Path(args.corpus))
+    examples = load_golden_set(Path(args.dataset))
+    base = _build_retriever(args, corpus)
+    pairs = [(ex.query, corpus[doc_id])
+             for ex in sorted(examples, key=lambda e: e.query_id)
+             for doc_id in base.retrieve(ex.query, args.top_n)]
+    out_prefix = Path(args.out)
+    existing = None
+    if (out_prefix.parent / (out_prefix.name + ".json")).exists():
+        existing = load_rerank_cache(out_prefix)
+        print(f"extending existing cache ({len(existing.scores)} pairs)")
+    cache = build_rerank_cache(
+        pairs, crossencoder_score_fn(args.model, revision=args.revision,
+                                     batch_size=args.batch_size),
+        model=args.model, revision=args.revision, batch_size=args.batch_size,
+        progress=lambda done, total: print(f"scored {done}/{total}"),
+        existing=existing)
+    manifest = {
+        "rerank_model": args.model, "revision": args.revision,
+        "provider": "local-crossencoder", "top_n": args.top_n,
+        "base_fingerprint": base.fingerprint(), "base_name": base.name,
+        "n_pairs": len(cache.scores), "dataset_sha": dataset_sha(examples),
+        "scored_on": date.today().isoformat(),
+    }
+    save_rerank_cache(cache, out_prefix, manifest)
+    print(f"wrote {args.out}.json ({len(cache.scores)} pair scores)")
     return 0
 
 
@@ -232,6 +276,10 @@ def main(argv: list[str] | None = None) -> int:
                    help="hybrid: weight on the dense arm (bm25 gets 1-w)")
     p.add_argument("--verify", action="store_true",
                    help="retrieve every query twice and fail on mismatch")
+    p.add_argument("--rerank", default=None,
+                   help="rerank cache prefix; wraps the retriever (see rerank-score)")
+    p.add_argument("--rerank-top-n", type=int, default=50,
+                   help="rerank the base retriever's top n")
     p.set_defaults(fn=_cmd_run)
 
     p = sub.add_parser("diff", help="compare two run files")
@@ -264,6 +312,28 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--model", default="text-embedding-3-small")
     p.add_argument("--batch-size", type=int, default=100)
     p.set_defaults(fn=_cmd_embed)
+
+    p = sub.add_parser("rerank-score",
+                       help="score (query, doc) pairs with a local cross-encoder "
+                            "into a committed cache ([rerank] extra, one-time)")
+    p.add_argument("--corpus", required=True)
+    p.add_argument("--dataset", required=True)
+    p.add_argument("--out", required=True,
+                   help="cache path prefix, e.g. data/scifact/rerank-bge")
+    p.add_argument("--retriever", choices=["bm25", "dense", "hybrid"], default="dense")
+    p.add_argument("--embeddings", help="cache prefix, required for dense/hybrid")
+    p.add_argument("--dim", type=int, default=None)
+    p.add_argument("--k1", type=float, default=1.5)
+    p.add_argument("--b", type=float, default=0.75)
+    p.add_argument("--rrf-k", type=int, default=60)
+    p.add_argument("--dense-weight", type=float, default=0.5)
+    p.add_argument("--top-n", type=int, default=50,
+                   help="score the base retriever's top n per query")
+    p.add_argument("--model", default="BAAI/bge-reranker-v2-m3")
+    p.add_argument("--revision", default=None,
+                   help="pin a hugging face model revision")
+    p.add_argument("--batch-size", type=int, default=32)
+    p.set_defaults(fn=_cmd_rerank_score)
 
     p = sub.add_parser("report", help="render a self-contained html report")
     p.add_argument("run")
