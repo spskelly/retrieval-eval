@@ -30,15 +30,20 @@ Everything through "tooling" below is DONE and committed to master (through
   - `review --audit AUDIT.json` - one-at-a-time label review, if triage ever
     surfaces a real error. Not for bulk use.
 
-**Next command (starts Phase 1):**
+**Also done (2026-07-13, see `docs/tuning-findings.md` for full numbers):**
+- Phase 1: split (200 dev / 100 holdout, regenerate with the `split` command
+  above; split files are gitignored like all generated data) and the five
+  dev baselines (`baselines/dev_*.json`, 82e6d20).
+- Phase 2 flag-only sweeps, all three: BM25 k1/b NOT promoted (dev winner
+  failed holdout); fusion w=0.6, rrf-k=10 confirmed better than default
+  hybrid on holdout but still trails dense@1536. Defaults unchanged;
+  recommended hybrid operating point recorded in the findings doc.
+- `scripts/signtest.py` for per-query win/loss + sign test between run files.
 
-    evalharness split data/scifact/golden.jsonl \
-      --dev data/scifact/golden-dev.jsonl \
-      --holdout data/scifact/golden-holdout.jsonl --holdout-every 3
-
-Then re-baseline the five retrievers on the dev set (commands in Phase 1
-below), commit as `baselines/dev_*.json`, and proceed to the Phase 2 sweeps.
-No API cost until Phase 3.
+**Remaining:** Phase 2 structural branches (tokenizer stopwords+stemming,
+confidence-gated fusion), both optional given fusion's confirmed ceiling, and
+Phase 3 (text-embedding-3-large embed run, ~$0.20, needs user go-ahead and an
+API key).
 
 ## Warnings, all of them, up front
 
