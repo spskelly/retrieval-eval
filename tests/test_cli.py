@@ -90,6 +90,27 @@ def test_report_command_writes_html(tmp_path):
     assert "retrieval eval report" in html
 
 
+def test_split_is_deterministic_and_disjoint(tmp_path):
+    dev, hold = tmp_path / "dev.jsonl", tmp_path / "holdout.jsonl"
+    code = main(["split", str(FIXTURES / "mini_golden.jsonl"),
+                 "--dev", str(dev), "--holdout", str(hold),
+                 "--holdout-every", "2"])
+    assert code == 0
+    from evalharness.dataset import load_golden_set
+    d, h = load_golden_set(dev), load_golden_set(hold)
+    all_ids = {e.query_id for e in load_golden_set(FIXTURES / "mini_golden.jsonl")}
+    assert {e.query_id for e in d} | {e.query_id for e in h} == all_ids
+    assert {e.query_id for e in d} & {e.query_id for e in h} == set()
+    # every 2nd query (sorted by query_id) goes to holdout: positions 1, 3, ...
+    ordered = sorted(all_ids)
+    assert {e.query_id for e in h} == set(ordered[1::2])
+    # rerunning produces byte-identical files
+    before = dev.read_bytes(), hold.read_bytes()
+    main(["split", str(FIXTURES / "mini_golden.jsonl"),
+          "--dev", str(dev), "--holdout", str(hold), "--holdout-every", "2"])
+    assert (dev.read_bytes(), hold.read_bytes()) == before
+
+
 def test_compare_writes_html(tmp_path):
     main(run_args(tmp_path, "bm25.json"))
     main(run_args(tmp_path, "dense.json") + ["--retriever", "dense",

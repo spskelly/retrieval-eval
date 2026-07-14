@@ -86,6 +86,19 @@ def _cmd_fetch_scifact(args) -> int:
     return 0
 
 
+def _cmd_split(args) -> int:
+    examples = load_golden_set(Path(args.golden))
+    # deterministic by sorted query_id, no randomness: same input, same split
+    ordered = sorted(examples, key=lambda e: e.query_id)
+    holdout = ordered[args.holdout_every - 1::args.holdout_every]
+    holdout_ids = {e.query_id for e in holdout}
+    dev = [e for e in ordered if e.query_id not in holdout_ids]
+    save_golden_set(dev, Path(args.dev))
+    save_golden_set(holdout, Path(args.holdout))
+    print(f"wrote {len(dev)} dev -> {args.dev}, {len(holdout)} holdout -> {args.holdout}")
+    return 0
+
+
 def _cmd_embed(args) -> int:
     corpus = load_corpus(Path(args.corpus))
     examples = load_golden_set(Path(args.queries))
@@ -222,6 +235,14 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("fetch-scifact", help="download scifact and convert to harness formats")
     p.add_argument("--out", default="data/scifact")
     p.set_defaults(fn=_cmd_fetch_scifact)
+
+    p = sub.add_parser("split", help="deterministic dev/holdout split of a golden set")
+    p.add_argument("golden")
+    p.add_argument("--dev", required=True)
+    p.add_argument("--holdout", required=True)
+    p.add_argument("--holdout-every", type=int, default=3,
+                   help="every nth query (by sorted query_id) goes to holdout")
+    p.set_defaults(fn=_cmd_split)
 
     p = sub.add_parser("embed", help="embed corpus + queries to a committed cache (openai, one-time)")
     p.add_argument("--corpus", required=True)
