@@ -276,8 +276,8 @@ the dense ranking instead of replacing it?
 
 The mechanism is rank-level interpolation with a single knob, alpha: each
 document's final position is a weighted combination of its rank in the dense
-list and its rank in the reranked list. Alpha=1 is pure dense, alpha=0 is
-pure reranker, and the interesting territory is between.
+list and its rank in the reranked list. Alpha=1 is pure reranker, alpha=0 is
+pure dense, and the interesting territory is between.
 
 The first result is the best dev number of the entire project: alpha=0.7
 over the top 20 candidates scores +0.0233 over the champion, 137 wins
@@ -287,22 +287,36 @@ help, and anchoring 70 percent of the weight to the dense ranking contains
 the damage when it is wrong.
 
 If this story has taught you anything, though, you already know the correct
-posture: that is a dev number, selected from a sweep of alphas and depths,
-and three dev darlings have died on the holdout in two days. It is awaiting
-its single holdout confirmation. Alongside it in the queue are a
-fusion-versus-new-champion check (does the tuned hybrid recipe have anything
-left to say against a rerank-blended system?) and a cheap-index experiment:
-reranking over 256-wide vectors, because if the blend recovers full-width
-quality on top of sixth-width storage, that plus the large@256 tie completes
-an attractive story for anyone paying for a vector database.
+posture: that was a dev number, selected from a sweep of alphas and depths,
+and three dev darlings had already died on the holdout in two days.
 
-Beyond the holdout shot, two more directions wait. The Qwen family's larger
-rerankers (4B and 8B) do not fit the laptop's 8 GB GPU but run on the
-desktop's 24 GB RTX 3090, and the 0.6B model's consistent positive trend is
-exactly the evidence the roadmap said would justify that trip. And the eval
-itself can keep growing: the genq tooling generates candidate queries of
-different types (factoid, synthesis, ambiguous) that enter the golden set
-only after human review, adding still more statistical power.
+The round finished with two more measurements and then the single holdout
+shot. The fusion recheck came back empty: against the new encoder, even the
+best fusion recipe managed +0.005 with p=0.07, and most of the grid was flat
+or negative, so fusion is now a measured dead end rather than an assumed
+one. The cheap-index experiment came back genuinely useful: 256-wide vectors
+alone lose badly to full width (-0.044), but 256-wide vectors plus the
+blended reranker over the top 20 are statistically indistinguishable from
+full width. A vector store one twelfth the size, plus a few milliseconds of
+local reranking, costs nothing in quality. That result is recorded at dev
+level, deliberately unconfirmed, because the round's one holdout shot was
+reserved for the declared candidate.
+
+And the candidate? The blend went to holdout and returned +0.0086, 54 wins
+against 48 losses, p=0.62. Not promoted. The fourth catch is the subtlest:
+unlike every earlier rejection, the direction survived (the other three
+flipped to zero or negative), which is what a small real effect looks like
+when the confirmation set is too small to prove it. The discipline does not
+award partial credit, so the champion stands unchanged: dense retrieval,
+text-embedding-3-large, 3072 dimensions.
+
+Two honest paths could settle the blend question. More holdout queries, via
+the genq tooling that generates typed candidate queries (factoid, synthesis,
+ambiguous) admitted only after human review, would raise the power floor.
+Or a stronger reranker could widen the effect past it: the Qwen family's 4B
+and 8B models do not fit the laptop's 8 GB GPU but run on the desktop's
+24 GB RTX 3090, and the 0.6B model's consistent positive trend is exactly
+the evidence the roadmap said would justify that trip.
 
 ## Lessons learned
 

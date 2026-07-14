@@ -62,9 +62,16 @@ MiniLM harmful, bge a wash, Qwen3 dev-positive (+0.017, p=0.07) but FAILED
 holdout (-0.004, p=0.17) - third sweep-inflation catch. dense-3large@3072
 remains champion. Full table in docs/tuning-findings.md.
 
-**Remaining:** tokenizer stemming branch (optional); gated fusion
-(deferred); larger rerankers (Qwen3-4B/8B on the desktop 3090) only if the
-Qwen trend justifies revisiting.
+**Also done (2026-07-14): revisit round, no promotion.** Blend knob shipped
+(`--rerank-alpha`); all 9 blend configs significant on dev (best +0.0233,
+p=0.0013) but the declared candidate returned +0.0086 p=0.62 on holdout -
+direction held, underpowered, not promoted (4th inflation catch). Cheap-index
+finding: @256 + blend top-20 indistinguishable from full width (dev). Fusion
+vs 3-large arm measured dead. See findings doc.
+
+**Remaining:** Qwen3-4B/8B rerank legs on the desktop 3090 (the 0.6B blend
+trend justifies it); genq typed-query growth to raise the holdout power
+floor; tokenizer stemming branch (optional); gated fusion (deferred).
 
 ## Warnings, all of them, up front
 

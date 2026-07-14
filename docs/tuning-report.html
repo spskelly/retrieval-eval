@@ -140,9 +140,9 @@ code, .code {
   <h1>Two days of tuning, one promotion, three inflation catches</h1>
   <div class="dateline">2026-07-13 to 2026-07-14 &middot; every number reproducible offline from committed caches</div>
   <p class="lede">
-    Six experiments ran against a frozen expert-labeled golden set under one protocol:
+    Nine experiments ran against a frozen expert-labeled golden set under one protocol:
     <strong>tune on dev, declare one candidate, confirm once on holdout, record the result either way.</strong>
-    One change survived: swapping the embedding model. Three dev wins evaporated on holdout,
+    One change survived: swapping the embedding model. Four dev wins evaporated on holdout,
     which is the eval doing exactly what it was built to do.
   </p>
 
@@ -322,27 +322,51 @@ code, .code {
     </p>
   </div>
 
-  <h2><span class="n">07</span>What the holdout caught</h2>
+  <h2><span class="n">07</span>The revisit round: interactions, not new stages</h2>
+  <div class="card">
+    <h3>Blend, cheap index, fusion recheck <span class="chip bad">NOT PROMOTED</span> <span class="chip good">TWO FINDINGS RECORDED</span> <span class="when">07-14</span></h3>
+    <p class="note">
+      Everything above was greedy forward selection, so this round went back for the interactions.
+      Three measurements, all free from committed caches, one declared candidate at the end:
+    </p>
+    <div class="tablewrap"><table>
+      <tr><th>question</th><th class="num">best dev result</th><th>answer</th></tr>
+      <tr><td>Blend reranker with dense instead of replacing? (<span class="mono">--rerank-alpha</span>)</td><td class="num">+0.0233, 137/88, p=0.0013</td><td>all 9 configs significant on dev, the only clean sweep of the campaign</td></tr>
+      <tr><td>Does a 12x-smaller index + rerank match full width?</td><td class="num">+0.0087 vs full width, p=0.16</td><td>yes: @256 + blend top-20 is indistinguishable from @3072 (dev level)</td></tr>
+      <tr><td>Does fusion help the new champion?</td><td class="num">+0.0049, p=0.073</td><td>no: best corner is a rounding error, the rest flat to negative</td></tr>
+    </table></div>
+    <p class="note">
+      The declared candidate (blend &alpha;=0.7, top-20) went to holdout and returned
+      <strong>+0.0086, 54/48, p=0.62: not promoted.</strong> The first rejection where the direction survived,
+      which is what a small real effect looks like below the power floor. Resolution paths: more holdout
+      queries, or a larger reranker (Qwen3-4B/8B) that widens the effect.
+    </p>
+  </div>
+
+  <h2><span class="n">08</span>What the holdout caught</h2>
   <div class="catchbox">
-    <h3>Three dev wins, zero survivors</h3>
-    <p class="note">The sweep-inflation problem is not theoretical. Best-of-N selection on a finite query set inflates the winner's score; the holdout exists to take that inflation back out. It did, three times in two days:</p>
+    <h3>Four dev wins, zero survivors</h3>
+    <p class="note">The sweep-inflation problem is not theoretical. Best-of-N selection on a finite query set inflates the winner's score; the holdout exists to take that inflation back out. It did, four times in two days:</p>
     <div class="tablewrap"><table>
       <tr><th>candidate</th><th>selected from</th><th class="num">dev</th><th class="num">holdout</th><th>verdict</th></tr>
       <tr><td>BM25 k1=1.5, b=0.9</td><td>34 configs</td><td class="num">+0.0124, p=0.001</td><td class="num">+0.0017, p=1.0</td><td>rejected</td></tr>
       <tr><td>hybrid w=0.6, rrf-k=10 (vs dense)</td><td>~17 configs</td><td class="num">+0.0289, p=0.19</td><td class="num">-0.0120, p=0.86</td><td>rejected</td></tr>
       <tr><td>rerank Qwen3-0.6B top-10</td><td>9 configs</td><td class="num">+0.0170, p=0.072</td><td class="num">-0.0037, p=0.17</td><td>rejected</td></tr>
+      <tr><td>blend Qwen3 &alpha;=0.7, top-20</td><td>9 configs</td><td class="num">+0.0233, p=0.0013</td><td class="num">+0.0086, p=0.62</td><td>rejected</td></tr>
       <tr class="hl"><td>dense 3-large@3072</td><td>4 dims</td><td class="num">+0.0394, p&lt;0.0001</td><td class="num">+0.0501, p&lt;0.0001</td><td>promoted</td></tr>
     </table></div>
     <p class="note">The one survivor got <em>stronger</em> on holdout. Real effects replicate; selection artifacts regress.</p>
   </div>
 
-  <h2><span class="n">08</span>Where this leaves the system</h2>
+  <h2><span class="n">09</span>Where this leaves the system</h2>
   <p>
     Champion: <strong>dense, text-embedding-3-large at 3072 dims</strong> (0.777 test-300, 0.783 full-holdout).
-    For storage-constrained deployments, large@256 gives small@1536 quality at one sixth the width.
-    Fusion and sub-1B local reranking are both measured dead ends on this corpus; the recorded fusion
-    operating point (w=0.6, rrf-k=10) matters only if hybrid is ever required. Remaining open items are
-    optional: a stemming branch, larger rerankers on bigger hardware, typed query growth via genq.
+    For storage-constrained deployments, two measured options: large@256 alone gives small@1536 quality at
+    one sixth the width, and @256 plus the local Qwen blend recovers full-width quality on a 12x-smaller
+    index (dev-level result). Fusion is a measured dead end; hard reranking below 1B params is too; the
+    blend is the one live thread, directionally positive on holdout but below the power floor. Remaining
+    open items: larger rerankers (Qwen3-4B/8B on the 3090), typed query growth via genq to raise that
+    floor, and an optional stemming branch.
   </p>
   <p class="note">
     Reproduce: every run reads committed caches (two embedding, three rerank) with no keys and no network;

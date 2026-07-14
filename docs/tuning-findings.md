@@ -162,6 +162,44 @@ cross-encoder judgment. Reranking is not where this corpus's headroom lives.
 finding; every leg is reproducible offline from the committed caches, and
 the bakeoff cost $0 in API spend.
 
+## Revisit round (2026-07-14): interactions, not new stages. No promotion.
+
+The forward passes above were greedy: each stage froze its winner. This round
+went back for the interactions, all on dev, with ONE declared candidate and
+ONE holdout shot at the end (holdout hygiene: it had already been consulted
+four times).
+
+**A. Blend instead of replace (`--rerank-alpha`, rank-rrf interpolation).**
+Hard reranking replaces the dense ordering; the blend keeps it in the room.
+Every alpha x depth config beat dense-3large@3072 on dev, the only
+intervention all campaign to sweep significant: best a=0.7, top-20,
+**+0.0233, W/L 137/88, p=0.0013** (740 queries). Pure Qwen rerank had failed
+holdout; blending repairs its failure mode (confident demotions of correct
+dense rankings).
+
+**B. Cheap-index stack.** dense-3large@256 alone is far below full width
+(-0.0443, p<1e-4), but @256 + Qwen blend top-20 is statistically
+indistinguishable from full-width dense (+0.0087 at a=0.7, p=0.16; +0.0101
+at a=1.0, p=0.096). A 12x smaller vector store with rerank recovers
+full-width quality. Dev-level observation, unconfirmed on holdout by choice
+(one-candidate rule); the practical sizing story is real either way.
+
+**C. Fusion vs the 3-large arm (W6 loop closed).** 12-config grid: best
+corner +0.0049 (p=0.073), rest flat to significantly negative. Fusion has no
+role next to a strong dense arm; measured, not assumed.
+
+**Final holdout shot** (declared candidate: blend a=0.7, top-20, @3072):
+**+0.0086, W/L 54/48, p=0.62. NOT promoted.** The first rejection where the
+direction survived (all prior failures flipped to zero or negative), which
+reads as a small real effect the 369-query holdout is underpowered to
+confirm, but the bar is the bar. Two honest paths to resolving it: more
+holdout queries (genq growth), or a stronger reranker (Qwen3-4B/8B on the
+3090) that widens the effect past the power floor.
+
+Round verdict: no promotion; dense-3large@3072 stands. The round's value is
+three measured answers (blend >> replace on dev; 256+rerank = full width;
+fusion is done) and a fourth inflation catch, the subtlest of the campaign.
+
 ## What this sets up
 
 - Phase 2 structural levers (tokenizer stopwords+stemming branch,

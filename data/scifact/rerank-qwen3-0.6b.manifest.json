@@ -1,8 +1,8 @@
 {
-  "base_fingerprint": "f28fa0c76dcf30a24f3c059c90f7548bac06963ba86a3d8d28d9573942687852",
-  "base_name": "dense@3072",
+  "base_fingerprint": "0f9937fcb18dddb06b0c575f46bcd2ab44f676075972e6958ea689d8fa4ff843",
+  "base_name": "dense@256",
   "dataset_sha": "a9f331e62acf99d79423c46fdbd0f46d4d36c2b3938d224bc92b7c4254ca9f4d",
-  "n_pairs": 55250,
+  "n_pairs": 76030,
   "provider": "local-crossencoder",
   "rerank_model": "Qwen/Qwen3-Reranker-0.6B",
   "revision": null,
