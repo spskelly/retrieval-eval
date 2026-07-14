@@ -16,15 +16,26 @@ def build_cache(texts: list[str],
                 embed_fn: Callable[[list[str]], list[list[float]]],
                 model: str, batch_size: int = 100,
                 progress: Callable[[int, int], None] | None = None,
+                existing: EmbeddingCache | None = None,
                 ) -> EmbeddingCache:
-    # content-hash dedupe: unchanged text is never re-embedded
+    # content-hash dedupe: unchanged text is never re-embedded. with an
+    # existing cache, its rows are carried over byte-identical so every run
+    # that read the old cache stays reproducible.
+    if existing is not None and existing.model != model:
+        raise ValueError(
+            f"existing cache was embedded with model {existing.model!r}, "
+            f"refusing to extend with {model!r}; use a different --out")
+    seen: set[str] = set(existing.hashes) if existing else set()
     unique: list[str] = []
-    seen: set[str] = set()
     for t in texts:
         h = text_sha(t)
         if h not in seen:
             seen.add(h)
             unique.append(t)
+    hashes = dict(existing.hashes) if existing else {}
+    if not unique:
+        return EmbeddingCache(model=model, matrix=existing.matrix,
+                              hashes=hashes)
     vectors: list[list[float]] = []
     for start in range(0, len(unique), batch_size):
         vectors.extend(embed_fn(unique[start:start + batch_size]))
@@ -32,8 +43,12 @@ def build_cache(texts: list[str],
             progress(min(start + batch_size, len(unique)), len(unique))
     matrix = np.asarray(vectors, dtype=np.float32)
     matrix = matrix / np.linalg.norm(matrix, axis=1, keepdims=True)
-    return EmbeddingCache(model=model, matrix=matrix.astype(np.float16),
-                          hashes={text_sha(t): i for i, t in enumerate(unique)})
+    matrix = matrix.astype(np.float16)
+    base = len(hashes)
+    hashes.update({text_sha(t): base + i for i, t in enumerate(unique)})
+    if existing is not None:
+        matrix = np.vstack([existing.matrix, matrix])
+    return EmbeddingCache(model=model, matrix=matrix, hashes=hashes)
 
 
 def openai_embed_fn(model: str) -> Callable[[list[str]], list[list[float]]]:

@@ -47,6 +47,57 @@ def test_build_cache_batches_and_reports_progress():
     assert ticks == [(2, 5), (4, 5), (5, 5)]
 
 
+def test_build_cache_extends_existing_without_reembedding():
+    existing = build_cache(["alpha beta", "gamma"], fake_embed, model="m")
+    frozen = existing.matrix.copy()
+    embedded = []
+
+    def counting_embed(texts):
+        embedded.extend(texts)
+        return fake_embed(texts)
+
+    cache = build_cache(["alpha beta", "gamma", "delta"], counting_embed,
+                        model="m", existing=existing)
+    assert embedded == ["delta"]  # cached texts are never re-embedded
+    # existing rows are byte-identical: reproducibility of old runs survives
+    assert cache.matrix[:2].tobytes() == frozen.tobytes()
+    assert cache.hashes[text_sha("delta")] == 2
+    assert cache.matrix.shape == (3, 8)
+
+
+def test_build_cache_extend_rejects_model_mismatch():
+    import pytest
+    existing = build_cache(["alpha"], fake_embed, model="m1")
+    with pytest.raises(ValueError, match="model"):
+        build_cache(["beta"], fake_embed, model="m2", existing=existing)
+
+
+def test_embed_cli_reuses_existing_cache(tmp_path, monkeypatch):
+    import evalharness.cli as cli
+    calls = []
+
+    def counting(model):
+        def embed(texts):
+            calls.append(len(texts))
+            return fake_embed(texts)
+        return embed
+
+    monkeypatch.setattr(cli, "openai_embed_fn", counting)
+    out = tmp_path / "emb"
+    args = ["embed", "--corpus", str(FIXTURES / "mini_corpus.jsonl"),
+            "--queries", str(FIXTURES / "mini_golden.jsonl"), "--out", str(out)]
+    assert cli.main(args) == 0
+    first = load_cache(out)
+    n_first = sum(calls)
+    calls.clear()
+    assert cli.main(args) == 0  # rerun: everything cached, zero api calls
+    assert sum(calls) == 0
+    second = load_cache(out)
+    assert second.matrix.tobytes() == first.matrix.tobytes()
+    assert second.hashes == first.hashes
+    assert n_first > 0
+
+
 def test_embed_cli_writes_all_three_files(tmp_path, monkeypatch):
     import evalharness.cli as cli
     monkeypatch.setattr(cli, "openai_embed_fn", lambda model: fake_embed)

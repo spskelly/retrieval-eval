@@ -106,10 +106,16 @@ def _cmd_embed(args) -> int:
     examples = load_golden_set(Path(args.queries))
     texts = ([corpus[i] for i in sorted(corpus)]
              + [ex.query for ex in sorted(examples, key=lambda e: e.query_id)])
+    out_prefix = Path(args.out)
+    existing = None
+    if (out_prefix.parent / (out_prefix.name + ".json")).exists():
+        existing = load_cache(out_prefix)
+        print(f"extending existing cache ({existing.matrix.shape[0]} vectors)")
     cache = build_cache(
         texts, openai_embed_fn(args.model), args.model,
         batch_size=args.batch_size,
-        progress=lambda done, total: print(f"embedded {done}/{total}"))
+        progress=lambda done, total: print(f"embedded {done}/{total}"),
+        existing=existing)
     manifest = {
         "embedding_model": args.model, "provider": "openai",
         "native_dim": cache.native_dim, "n_docs": len(corpus),
