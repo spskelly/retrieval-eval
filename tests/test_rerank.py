@@ -119,7 +119,7 @@ def test_rerank_score_cli_writes_cache_and_is_incremental(tmp_path, monkeypatch)
     import evalharness.cli as cli
     calls = []
 
-    def fake_fn(model, revision=None, batch_size=32):
+    def fake_fn(model, revision=None, batch_size=32, **kw):
         def score(pairs):
             calls.append(len(pairs))
             return fake_score(pairs)
@@ -148,7 +148,7 @@ def test_rerank_score_cli_writes_cache_and_is_incremental(tmp_path, monkeypatch)
 def test_run_cli_with_rerank(tmp_path, monkeypatch):
     import evalharness.cli as cli
 
-    def fake_fn(model, revision=None, batch_size=32):
+    def fake_fn(model, revision=None, batch_size=32, **kw):
         return lambda pairs: fake_score(pairs)
 
     monkeypatch.setattr(cli, "crossencoder_score_fn", fake_fn)

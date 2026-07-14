@@ -151,25 +151,36 @@ def _cmd_rerank_score(args) -> int:
              for ex in sorted(examples, key=lambda e: e.query_id)
              for doc_id in base.retrieve(ex.query, args.top_n)]
     out_prefix = Path(args.out)
-    existing = None
+    cache = None
     if (out_prefix.parent / (out_prefix.name + ".json")).exists():
-        existing = load_rerank_cache(out_prefix)
-        print(f"extending existing cache ({len(existing.scores)} pairs)")
-    cache = build_rerank_cache(
-        pairs, crossencoder_score_fn(args.model, revision=args.revision,
-                                     batch_size=args.batch_size),
-        model=args.model, revision=args.revision, batch_size=args.batch_size,
-        progress=lambda done, total: print(f"scored {done}/{total}"),
-        existing=existing)
-    manifest = {
-        "rerank_model": args.model, "revision": args.revision,
-        "provider": "local-crossencoder", "top_n": args.top_n,
-        "base_fingerprint": base.fingerprint(), "base_name": base.name,
-        "n_pairs": len(cache.scores), "dataset_sha": dataset_sha(examples),
-        "scored_on": date.today().isoformat(),
-    }
-    save_rerank_cache(cache, out_prefix, manifest)
-    print(f"wrote {args.out}.json ({len(cache.scores)} pair scores)")
+        cache = load_rerank_cache(out_prefix)
+        print(f"extending existing cache ({len(cache.scores)} pairs)", flush=True)
+    score_fn = crossencoder_score_fn(args.model, revision=args.revision,
+                                     batch_size=args.batch_size, fp16=args.fp16)
+
+    def manifest() -> dict:
+        return {
+            "rerank_model": args.model, "revision": args.revision,
+            "provider": "local-crossencoder", "top_n": args.top_n,
+            "base_fingerprint": base.fingerprint(), "base_name": base.name,
+            "n_pairs": len(cache.scores), "dataset_sha": dataset_sha(examples),
+            "scored_on": date.today().isoformat(),
+        }
+
+    # checkpoint every chunk: a killed run loses minutes, not hours, and the
+    # next invocation resumes from the saved cache via the incremental path
+    chunk = max(args.checkpoint_every, args.batch_size)
+    done = 0
+    for start in range(0, len(pairs), chunk):
+        cache = build_rerank_cache(
+            pairs[start:start + chunk], score_fn,
+            model=args.model, revision=args.revision,
+            batch_size=args.batch_size, existing=cache)
+        save_rerank_cache(cache, out_prefix, manifest())
+        done = min(start + chunk, len(pairs))
+        print(f"scored {done}/{len(pairs)} pairs "
+              f"({len(cache.scores)} in cache, checkpoint saved)", flush=True)
+    print(f"wrote {args.out}.json ({len(cache.scores)} pair scores)", flush=True)
     return 0
 
 
@@ -333,6 +344,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--revision", default=None,
                    help="pin a hugging face model revision")
     p.add_argument("--batch-size", type=int, default=32)
+    p.add_argument("--fp16", action="store_true",
+                   help="load model weights in float16 (halves vram)")
+    p.add_argument("--checkpoint-every", type=int, default=2500,
+                   help="save the cache after every n pairs")
     p.set_defaults(fn=_cmd_rerank_score)
 
     p = sub.add_parser("report", help="render a self-contained html report")

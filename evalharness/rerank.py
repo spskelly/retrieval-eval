@@ -86,12 +86,16 @@ def build_rerank_cache(pairs: list[tuple[str, str]],
 
 
 def crossencoder_score_fn(model: str, revision: str | None = None,
-                          batch_size: int = 32,
+                          batch_size: int = 32, fp16: bool = False,
                           ) -> Callable[[list[tuple[str, str]]], list[float]]:
     # lazy: [rerank] extra, never an eval-time import
     from sentence_transformers import CrossEncoder
 
-    ce = CrossEncoder(model, revision=revision)
+    model_kwargs = {}
+    if fp16:
+        import torch
+        model_kwargs["torch_dtype"] = torch.float16
+    ce = CrossEncoder(model, revision=revision, model_kwargs=model_kwargs)
 
     def score(pairs: list[tuple[str, str]]) -> list[float]:
         return [float(s) for s in ce.predict(pairs, batch_size=batch_size)]
