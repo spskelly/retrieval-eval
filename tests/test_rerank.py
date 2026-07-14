@@ -115,6 +115,46 @@ def test_name_and_fingerprint_capture_config():
     assert a.fingerprint() != c.fingerprint()  # cache content is fingerprinted
 
 
+def test_blend_alpha_zero_keeps_base_order():
+    base = BM25Retriever(CORPUS)
+    query = "aspirin heart attack"
+    cache = make_cache([query])
+    rr = RerankedRetriever(base, CORPUS, cache, top_n=4, alpha=0.0)
+    assert rr.retrieve(query, k=4) == base.retrieve(query, 4)
+
+
+def test_blend_alpha_one_matches_pure_rerank():
+    base = BM25Retriever(CORPUS)
+    query = "aspirin heart attack"
+    cache = make_cache([query])
+    pure = RerankedRetriever(base, CORPUS, cache, top_n=4)
+    blended = RerankedRetriever(base, CORPUS, cache, top_n=4, alpha=1.0)
+    assert blended.retrieve(query, k=4) == pure.retrieve(query, k=4)
+
+
+def test_blend_intermediate_alpha_mixes_both_orderings():
+    # ce ranks d1 first (3 shared tokens) while bm25's top hit differs;
+    # at alpha=0.5 a doc ranked well by BOTH beats one ranked well by only one
+    base = BM25Retriever(CORPUS)
+    query = "aspirin heart attack"
+    cache = make_cache([query])
+    mixed = RerankedRetriever(base, CORPUS, cache, top_n=4, alpha=0.5)
+    ranking = mixed.retrieve(query, k=4)
+    assert ranking[0] == "d1"  # top by ce AND high in bm25: wins at any alpha
+    assert set(ranking) == set(base.retrieve(query, 4))
+
+
+def test_blend_alpha_in_name_and_fingerprint():
+    base = BM25Retriever(CORPUS)
+    query = "aspirin heart attack"
+    cache = make_cache([query], model="org/model-x")
+    pure = RerankedRetriever(base, CORPUS, cache, top_n=4)
+    half = RerankedRetriever(base, CORPUS, cache, top_n=4, alpha=0.5)
+    assert pure.name == "rerank@model-x(bm25,top4)"
+    assert half.name == "rerank@model-x(bm25,top4,a0.5)"
+    assert pure.fingerprint() != half.fingerprint()
+
+
 def test_rerank_score_cli_writes_cache_and_is_incremental(tmp_path, monkeypatch):
     import evalharness.cli as cli
     calls = []

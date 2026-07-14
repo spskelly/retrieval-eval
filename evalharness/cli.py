@@ -52,7 +52,8 @@ def _cmd_run(args) -> int:
     if args.rerank:
         retriever = RerankedRetriever(retriever, corpus,
                                       load_rerank_cache(Path(args.rerank)),
-                                      top_n=args.rerank_top_n)
+                                      top_n=args.rerank_top_n,
+                                      alpha=args.rerank_alpha)
     run = run_eval(retriever, examples, k=args.k, verify=args.verify)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -291,6 +292,8 @@ def main(argv: list[str] | None = None) -> int:
                    help="rerank cache prefix; wraps the retriever (see rerank-score)")
     p.add_argument("--rerank-top-n", type=int, default=50,
                    help="rerank the base retriever's top n")
+    p.add_argument("--rerank-alpha", type=float, default=1.0,
+                   help="blend weight on the reranker (1.0 = replace, 0.0 = base order)")
     p.set_defaults(fn=_cmd_run)
 
     p = sub.add_parser("diff", help="compare two run files")

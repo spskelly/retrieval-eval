@@ -106,16 +106,23 @@ def crossencoder_score_fn(model: str, revision: str | None = None,
 class RerankedRetriever:
     """rerank the base retriever's top_n by cached cross-encoder score.
     ids beyond top_n keep their base order. cache-miss is a hard error:
-    eval time never scores."""
+    eval time never scores.
+
+    alpha blends the two orderings rank-wise (rrf over base rank and
+    cross-encoder rank, constant 60): 1.0 = pure rerank (replace), 0.0 = pure
+    base order. rank-based rather than score-based so cross-encoder logits
+    never have to share a scale with cosine similarities."""
 
     def __init__(self, base: Retriever, corpus: dict[str, str],
-                 cache: RerankCache, top_n: int = 50):
+                 cache: RerankCache, top_n: int = 50, alpha: float = 1.0):
         short = cache.model.rsplit("/", 1)[-1]
-        self.name = f"rerank@{short}({base.name},top{top_n})"
+        a = "" if alpha == 1.0 else f",a{alpha:g}"
+        self.name = f"rerank@{short}({base.name},top{top_n}{a})"
         self._base = base
         self._corpus = corpus
         self._cache = cache
         self._top_n = top_n
+        self._alpha = alpha
 
     def _score(self, query_sha: str, doc_id: str) -> float:
         key = f"{query_sha}:{text_sha(self._corpus[doc_id])}"
@@ -130,13 +137,22 @@ class RerankedRetriever:
         ids = self._base.retrieve(query, max(k, self._top_n))
         head, tail = ids[:self._top_n], ids[self._top_n:]
         qsha = text_sha(query)
-        # stable sort: ties keep base order, which is already deterministic
-        head = sorted(head, key=lambda d: -self._score(qsha, d))
+        # stable sorts throughout: ties keep base order, already deterministic
+        by_ce = sorted(head, key=lambda d: -self._score(qsha, d))
+        ce_rank = {d: r for r, d in enumerate(by_ce, start=1)}
+        base_rank = {d: r for r, d in enumerate(head, start=1)}
+        a = self._alpha
+        head = sorted(head, key=lambda d: -(a / (60 + ce_rank[d])
+                                            + (1 - a) / (60 + base_rank[d])))
         return (head + tail)[:k]
 
     def fingerprint(self) -> str:
-        return hashlib.sha256(json.dumps({
+        cfg = {
             "class": "RerankedRetriever", "base": self._base.fingerprint(),
             "model": self._cache.model, "revision": self._cache.revision,
             "cache": self._cache.content_hash(), "top_n": self._top_n,
-        }, sort_keys=True).encode()).hexdigest()
+        }
+        if self._alpha != 1.0:  # absent at 1.0 so pre-blend runs stay reproducible
+            cfg["alpha"] = self._alpha
+        return hashlib.sha256(json.dumps(
+            cfg, sort_keys=True).encode()).hexdigest()
