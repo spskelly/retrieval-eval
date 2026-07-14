@@ -8,5 +8,8 @@ data/scifact/*
 !data/scifact/embeddings.npy
 !data/scifact/embeddings.json
 !data/scifact/embeddings.manifest.json
+!data/scifact/embeddings-3large.npy
+!data/scifact/embeddings-3large.json
+!data/scifact/embeddings-3large.manifest.json
 runs/
 report.html

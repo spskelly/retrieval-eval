@@ -1,0 +1,10 @@
+{
+  "dataset_sha": "a9f331e62acf99d79423c46fdbd0f46d4d36c2b3938d224bc92b7c4254ca9f4d",
+  "embedded_on": "2026-07-13",
+  "embedding_model": "text-embedding-3-large",
+  "n_docs": 5183,
+  "n_queries": 1109,
+  "native_dim": 3072,
+  "provider": "openai",
+  "source": "data/scifact/corpus.jsonl"
+}
