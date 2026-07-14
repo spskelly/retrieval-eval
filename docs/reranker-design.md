@@ -1,7 +1,9 @@
 # Reranker design: cacheable, deterministic, one-time scoring
 
-Status: DESIGN, not implemented. Written 2026-07-13 after Phase 3 promoted
-dense-3large@3072. Motivation: hit@5 (0.81+) far exceeds hit@1 (0.61-0.66)
+Status: IMPLEMENTED 2026-07-13 (27ec72c): `evalharness/rerank.py`,
+`rerank-score` subcommand, `run --rerank CACHE --rerank-top-n N`, `[rerank]`
+extra. Scoring passes and the bakeoff are the remaining steps. Design
+written earlier the same day, after Phase 3 promoted dense-3large@3072. Motivation: hit@5 (0.81+) far exceeds hit@1 (0.61-0.66)
 across every retriever, so the remaining headroom is ordering the shortlist,
 which is exactly what a cross-encoder reranker does. Fusion is not the answer
 (tuned hybrid trails plain dense on 3-large arms; see tuning-findings.md).
