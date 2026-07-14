@@ -298,17 +298,36 @@ one. The cheap-index experiment came back genuinely useful: 256-wide vectors
 alone lose badly to full width (-0.044), but 256-wide vectors plus the
 blended reranker over the top 20 are statistically indistinguishable from
 full width. A vector store one twelfth the size, plus a few milliseconds of
-local reranking, costs nothing in quality. That result is recorded at dev
-level, deliberately unconfirmed, because the round's one holdout shot was
-reserved for the declared candidate.
+local reranking, costs nothing in quality.
 
-And the candidate? The blend went to holdout and returned +0.0086, 54 wins
-against 48 losses, p=0.62. Not promoted. The fourth catch is the subtlest:
-unlike every earlier rejection, the direction survived (the other three
-flipped to zero or negative), which is what a small real effect looks like
-when the confirmation set is too small to prove it. The discipline does not
-award partial credit, so the champion stands unchanged: dense retrieval,
-text-embedding-3-large, 3072 dimensions.
+And the declared candidate? The blend over the full-width champion went to
+holdout and returned +0.0086, 54 wins against 48 losses, p=0.62. Not
+promoted. The fourth catch is the subtlest: unlike every earlier rejection,
+the direction survived (the other three flipped to zero or negative), which
+is what a small real effect looks like when the confirmation set is too
+small to prove it. The discipline does not award partial credit, so the
+champion stands unchanged: dense retrieval, text-embedding-3-large, 3072
+dimensions.
+
+The cheap-index result then earned its own confirmation. It had initially
+been left at dev level, because each round rations itself to one holdout
+consultation, but it was testing a different claim (parity on a small index,
+not victory over the champion) and a deliberate second shot was spent on it.
+It passed, both ways. Against the full-width champion the stack measured
+-0.0048 with p=0.55: the dev gap was +0.0087, the holdout gap -0.0048, two
+tiny differences pointing in opposite directions, which is exactly what
+genuine parity looks like. And against bare 256-wide retrieval the stack's
+lift measured +0.0392 with 77 wins against 35 losses, p=0.0001, making it
+the only reranking effect in the entire campaign to survive a holdout test.
+
+That gives the campaign a second confirmed configuration and arguably its
+most practical result. For anyone paying for a vector database, the choice
+is now measured on both splits: run full-width vectors for the confirmed
+maximum, or store one twelfth the data, spend a few milliseconds of local
+CPU-or-GPU reranking per query, and get quality the eval cannot tell apart
+from the champion. It also completes the reranker's characterization in one
+sentence: a sub-1B local reranker cannot improve a strong retriever's
+ordering, but it fully repairs a cheap one.
 
 Two honest paths could settle the blend question. More holdout queries, via
 the genq tooling that generates typed candidate queries (factoid, synthesis,
@@ -327,12 +346,15 @@ cannot distinguish a real two-point gain from noise, so every tuning effort
 upstream of it is guesswork with extra steps. Sharpen the instrument before
 turning knobs.
 
-**The holdout catches what dev enthusiasm cannot.** Three times in two days
+**The holdout catches what dev enthusiasm cannot.** Four times in two days
 a dev result with a respectable story failed its holdout confirmation: a
-p=0.001 BM25 sweep winner, a +2.9-point fusion margin, and a nine-config
-reranker champion. None was a bug or a bad idea; each was the ordinary
-arithmetic of picking the best of many noisy tries. Any tuning loop without
-a locked holdout set is generating exactly these numbers and believing them.
+p=0.001 BM25 sweep winner, a +2.9-point fusion margin, a nine-config
+reranker champion, and a p=0.0013 blend candidate. None was a bug or a bad
+idea; each was the ordinary arithmetic of picking the best of many noisy
+tries. Any tuning loop without a locked holdout set is generating exactly
+these numbers and believing them. The flip side got demonstrated too: the
+claims that were real (the encoder swap, the cheap-index stack) passed
+their confirmations without drama.
 
 **Negative results recorded are institutional memory.** The findings docs
 give losing experiments the same treatment as winners: exact deltas,
