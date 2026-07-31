@@ -79,9 +79,14 @@ so unlike an API the cache is rebuildable by anyone, forever):
       --model BAAI/bge-reranker-v2-m3 --top-n 50 --out data/scifact/rerank-bge
     evalharness run ... --rerank data/scifact/rerank-bge --rerank-top-n 20 --out runs/reranked.json
 
-Runs self-label (`rerank@bge-reranker-v2-m3(dense@3072,top20)`) and
-fingerprint the base retriever, model, revision, cache content, and depth,
-so no two configurations are ever silently conflated.
+`--rerank-alpha` blends the base and reranker orderings rank-wise (1.0 =
+pure rerank, 0.0 = pure base; 0.7 = mostly trust the reranker, base retains
+a veto). Blending exists because a mediocre reranker's failure mode is
+confidently demoting documents the base had ranked correctly.
+
+Runs self-label (`rerank@bge-reranker-v2-m3(dense@3072,top20,a0.7)`) and
+fingerprint the base retriever, model, revision, cache content, depth, and
+blend, so no two configurations are ever silently conflated.
 
 ## Results so far (SciFact test-300, nDCG@10)
 
@@ -97,15 +102,54 @@ held-out split.
 | dense 3large@256 | 0.730 (ties small@1536 at 1/6 the width) |
 | dense 3large@3072 | **0.777** (holdout-confirmed, the current champion) |
 
+The other holdout-confirmed result is a deployment story rather than a table
+row: **dense-3large@256 plus a Qwen3-0.6B rerank blend (a=0.7, top-20)
+recovers full-width quality on a 12x smaller vector store** (+0.039 over
+bare @256, p=0.0001; statistically indistinguishable from the champion on
+both splits). On this corpus a reranker cannot improve a strong base's
+ordering, but it fully repairs a cheap one.
+
 Findings worth stealing: dense beats BM25 on scientific text with modern
 encoders (2021-era BEIR folklore says otherwise); RRF fusion helps a weak
-dense arm but subtracts from a strong one; a small dated cross-encoder
-(MiniLM-L6) actively degrades a strong bi-encoder's ordering at every depth;
-and the eval's own statistical power was the binding constraint until the
-query set grew from 300 to 1,109 expert-labeled queries. Scope note: SciFact
-abstracts are already chunk-sized, so chunking strategy is out of scope here
-by construction, not by oversight; measuring it would need a long-document
-corpus.
+dense arm but subtracts from a strong one; reranker model generation is
+everything and architecture is nothing (MiniLM-L6 (2021) actively degrades a
+strong bi-encoder at every depth, bge-v2-m3 (2024) is a wash, Qwen3 (2025)
+helps); and the eval's own statistical power was the binding constraint until
+the query set grew from 300 to 1,109 expert-labeled queries. Scope note:
+SciFact abstracts are already chunk-sized, so chunking strategy is out of
+scope here by construction, not by oversight; measuring it would need a
+long-document corpus.
+
+**In progress, the large-reranker round (2026-07-30):** Qwen3-Reranker-4B's
+dev sweep beat the champion in all 12 top_n x alpha configs (best +0.0368,
+153/79, p<1e-4), the first all-significant sweep of the campaign; the 8B
+cache is scoring. Dev numbers only; nothing promoted yet.
+<!-- PLACEHOLDER: 8B dev sweep results -->
+<!-- PLACEHOLDER: declared candidate + holdout verdict + updated standings -->
+
+## Docs
+
+Explainers, one concept each, written for readers new to retrieval eval:
+
+- `docs/determinism-explained.md` - the thesis: five ways a number could
+  stop being re-derivable, and the machinery defending each
+- `docs/golden-set-explained.md` - qrels, confusers, provenance, and why
+  labels are frozen
+- `docs/metrics-explained.md` - what each metric rewards, and how to read a
+  delta (most queries tie)
+- `docs/dense-retrieval-explained.md` - embeddings, Matryoshka widths, the
+  dimension ladder
+- `docs/reranker-explained.md` - the two-stage funnel, the score cache, the
+  blend
+- `docs/eval-corpus-philosophy.md` - dev vs holdout, sweep inflation, and
+  stretching a fixed query set
+
+Campaign records: `docs/tuning-story.md` (the narrative, start here),
+`docs/tuning-findings.md` (every number and sign test),
+`docs/tuning-roadmap.md` (plan, warnings, status),
+`docs/comparison-findings.md` (the first five-way comparison),
+`docs/reranker-design.md` (implementation decisions),
+`docs/audit-findings.md` (why the LLM audit flags but never edits).
 
 ## Validity
 
