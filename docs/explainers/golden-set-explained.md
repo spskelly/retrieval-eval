@@ -1,7 +1,7 @@
 # The golden set, explained: what the labels mean and why they are frozen
 
-Written 2026-07-30. Companion to `docs/metrics-explained.md` (what gets
-computed against these labels) and `docs/eval-corpus-philosophy.md` (how the
+Written 2026-07-30. Companion to `docs/explainers/metrics-explained.md` (what gets
+computed against these labels) and `docs/explainers/eval-corpus-philosophy.md` (how the
 query pool is split and budgeted). Schema and validation live in
 `evalharness/dataset.py`.
 

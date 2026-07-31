@@ -1,7 +1,7 @@
 # The metrics, explained: what each number rewards and what a delta means
 
-Written 2026-07-30. Companion to `docs/reranker-explained.md` (the pipeline)
-and `docs/eval-corpus-philosophy.md` (the statistics of comparing runs).
+Written 2026-07-30. Companion to `docs/explainers/reranker-explained.md` (the pipeline)
+and `docs/explainers/eval-corpus-philosophy.md` (the statistics of comparing runs).
 Everything here describes `evalharness/metrics.py`; when in doubt, that file
 is 73 lines and is the truth.
 

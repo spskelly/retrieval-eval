@@ -91,7 +91,7 @@ blend, so no two configurations are ever silently conflated.
 ## Results so far (SciFact test-300, nDCG@10)
 
 Full numbers, win/loss counts, and sign tests live in
-`docs/comparison-findings.md` and `docs/tuning-findings.md`; every result
+`docs/campaign/comparison-findings.md` and `docs/campaign/tuning-findings.md`; every result
 below was tuned on a dev split and the promoted ones confirmed once on a
 held-out split.
 
@@ -131,27 +131,27 @@ cache is scoring. Dev numbers only; nothing promoted yet.
 
 Explainers, one concept each, written for readers new to retrieval eval:
 
-- `docs/determinism-explained.md` - the thesis: five ways a number could
+- `docs/explainers/determinism-explained.md` - the thesis: five ways a number could
   stop being re-derivable, and the machinery defending each
-- `docs/golden-set-explained.md` - qrels, confusers, provenance, and why
+- `docs/explainers/golden-set-explained.md` - qrels, confusers, provenance, and why
   labels are frozen
-- `docs/metrics-explained.md` - what each metric rewards, and how to read a
+- `docs/explainers/metrics-explained.md` - what each metric rewards, and how to read a
   delta (most queries tie)
-- `docs/dense-retrieval-explained.md` - embeddings, Matryoshka widths, the
+- `docs/explainers/dense-retrieval-explained.md` - embeddings, Matryoshka widths, the
   dimension ladder
-- `docs/reranker-explained.md` - the two-stage funnel, the score cache, the
+- `docs/explainers/reranker-explained.md` - the two-stage funnel, the score cache, the
   blend
-- `docs/eval-corpus-philosophy.md` - dev vs holdout, sweep inflation, and
+- `docs/explainers/eval-corpus-philosophy.md` - dev vs holdout, sweep inflation, and
   stretching a fixed query set
-- `docs/gpu-memory-explained.md` - sizing local inference; a sysmem-fallback
+- `docs/explainers/gpu-memory-explained.md` - sizing local inference; a sysmem-fallback
   slowdown case study
 
-Campaign records: `docs/tuning-story.md` (the narrative, start here),
-`docs/tuning-findings.md` (every number and sign test),
-`docs/tuning-roadmap.md` (plan, warnings, status),
-`docs/comparison-findings.md` (the first five-way comparison),
+Campaign records: `docs/campaign/tuning-story.md` (the narrative, start here),
+`docs/campaign/tuning-findings.md` (every number and sign test),
+`docs/campaign/tuning-roadmap.md` (plan, warnings, status),
+`docs/campaign/comparison-findings.md` (the first five-way comparison),
 `docs/reranker-design.md` (implementation decisions),
-`docs/audit-findings.md` (why the LLM audit flags but never edits).
+`docs/campaign/audit-findings.md` (why the LLM audit flags but never edits).
 
 ## Validity
 

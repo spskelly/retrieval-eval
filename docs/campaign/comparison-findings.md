@@ -129,7 +129,7 @@ Stated plainly, because the project is about not overclaiming:
 - One dataset, one embedding model, one fusion recipe. Nothing here
   generalizes beyond SciFact and `text-embedding-3-small` without being rerun.
 - The golden labels carry known noise: the LLM audit pass previously flagged
-  42 of 300 gold labels as suspect (see `docs/audit-findings.md`). That noise
+  42 of 300 gold labels as suspect (see `docs/campaign/audit-findings.md`). That noise
   applies equally to all five retrievers, so the comparisons stand, but the
   absolute numbers inherit it.
 - All 300 queries are `benchmark`-typed, so the per-query-type breakdown in

@@ -1,7 +1,7 @@
 # Tuning roadmap: solidify the eval, then improve the retrievers
 
 Written 2026-07-13, immediately after the first five-way comparison
-(`docs/comparison-findings.md`). Current state: bm25 0.652, dense@256 0.692,
+(`docs/campaign/comparison-findings.md`). Current state: bm25 0.652, dense@256 0.692,
 dense@768 0.721, dense@1536 0.730, hybrid 0.722 nDCG@10 on the 300-query
 SciFact golden set, all committed as baselines and reproducible key-free.
 
@@ -17,10 +17,10 @@ Everything through "tooling" below is DONE and committed to master (through
 
 **Done:**
 - Five-way comparison run and committed (`baselines/scifact_*.json`,
-  `compare.html`, `docs/comparison-findings.md`).
+  `compare.html`, `docs/campaign/comparison-findings.md`).
 - Decision: labels are FROZEN. Verified zero mismatch vs upstream SciFact
   expert qrels; the audit flags but never corrects (W3, and
-  `docs/audit-findings.md`). No label-repair phase.
+  `docs/campaign/audit-findings.md`). No label-repair phase.
 - Tooling for the phases below already shipped:
   - `evalharness split GOLDEN --dev D --holdout H [--holdout-every N]` -
     deterministic dev/holdout split.
@@ -30,7 +30,7 @@ Everything through "tooling" below is DONE and committed to master (through
   - `review --audit AUDIT.json` - one-at-a-time label review, if triage ever
     surfaces a real error. Not for bulk use.
 
-**Also done (2026-07-13, see `docs/tuning-findings.md` for full numbers):**
+**Also done (2026-07-13, see `docs/campaign/tuning-findings.md` for full numbers):**
 - Phase 1: split (200 dev / 100 holdout, regenerate with the `split` command
   above; split files are gitignored like all generated data) and the five
   dev baselines (`baselines/dev_*.json`, 82e6d20).
@@ -60,7 +60,7 @@ degrades dense-3large at every top_n (findings doc). Committed cache:
 caches committed (minilm / bge-v2-m3 / qwen3-0.6b, 55,250 pairs each).
 MiniLM harmful, bge a wash, Qwen3 dev-positive (+0.017, p=0.07) but FAILED
 holdout (-0.004, p=0.17) - third sweep-inflation catch. dense-3large@3072
-remains champion. Full table in docs/tuning-findings.md.
+remains champion. Full table in docs/campaign/tuning-findings.md.
 
 **Also done (2026-07-14): revisit round, no promotion.** Blend knob shipped
 (`--rerank-alpha`); all 9 blend configs significant on dev (best +0.0233,
@@ -85,7 +85,7 @@ branch (optional); gated fusion (deferred, likely dead per revisit round);
 pre-registered selection rule applied mechanically, ending in exactly one
 holdout shot per invocation and a PROMOTED / NOT PROMOTED verdict - the
 promotion discipline moves from willpower into code (see
-`docs/eval-corpus-philosophy.md`; do after the current round concludes).
+`docs/explainers/eval-corpus-philosophy.md`; do after the current round concludes).
 
 ## Warnings, all of them, up front
 
@@ -228,7 +228,7 @@ its own worktree branch with its own tests and a dev run file. These can run
 as parallel subagents.
 
 Consolidation for every experiment: verify matching dataset_sha, sign-test each
-contender against the dev baseline (`docs/comparison-findings.md` has the
+contender against the dev baseline (`docs/campaign/comparison-findings.md` has the
 per-query win/loss + sign-test recipe), confirm survivors on the HOLDOUT set
 before promoting, merge winners, record losers' numbers in a findings doc
 before deleting their branches.

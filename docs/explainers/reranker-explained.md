@@ -1,7 +1,7 @@
 # The reranker, explained: what each piece does and why it exists
 
 Written 2026-07-30, while the Qwen3-8B cache scored overnight. Companion to
-`docs/eval-corpus-philosophy.md` (the statistics side) and
+`docs/explainers/eval-corpus-philosophy.md` (the statistics side) and
 `docs/reranker-design.md` (the implementation decisions). This one explains
 the pipeline itself: what a reranker is, why retrieval is staged, and what
 each knob in this repo actually turns.
@@ -112,7 +112,7 @@ wrong.
   finds real promotions deeper in the candidate list.
 - Whether 4B (or 8B) finally beats the full-width champion outright is this
   round's open question, and it gets exactly one pre-declared holdout shot;
-  see `docs/eval-corpus-philosophy.md` for why.
+  see `docs/explainers/eval-corpus-philosophy.md` for why.
 
 ## Where the money and time actually go
 

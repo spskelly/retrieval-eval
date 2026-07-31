@@ -1,7 +1,7 @@
 # Dense retrieval, explained: embeddings, vector width, and the dimension ladder
 
-Written 2026-07-30. Companion to `docs/reranker-explained.md` (the stage that
-sits on top of this one) and `docs/metrics-explained.md` (how the output gets
+Written 2026-07-30. Companion to `docs/explainers/reranker-explained.md` (the stage that
+sits on top of this one) and `docs/explainers/metrics-explained.md` (how the output gets
 scored). Implementation: `evalharness/dense.py` and `embed.py`.
 
 ## What an embedding is
