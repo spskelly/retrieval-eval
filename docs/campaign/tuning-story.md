@@ -262,9 +262,7 @@ the dense model alone remained champion, and the negative result went into
 the findings doc in full: "we tried three rerankers and here is exactly how
 each lost" is precisely the institutional memory this tool exists to keep.
 
-## The revisit round: current work
-
-That is where the story stops being history and becomes the present tense.
+## The revisit round
 
 Every experiment so far followed greedy forward selection: take the current
 champion, try one addition, keep it only if it wins outright. Greedy search
@@ -337,6 +335,69 @@ and 8B models do not fit the laptop's 8 GB GPU but run on the desktop's
 24 GB RTX 3090, and the 0.6B model's consistent positive trend is exactly
 the evidence the roadmap said would justify that trip.
 
+## The 3090 round: the big rerankers
+
+Two weeks later the desktop with the 24 GB card was back in reach, and the
+round the roadmap had promised got its turn. It opened with a quiet
+victory for the whole design: the desktop had none of the project's
+generated data, so everything was rebuilt from the repo alone: fresh
+virtual environment, re-downloaded corpus, regenerated golden set and
+split. The first act of the new machine was to run BM25 against a baseline
+the laptop had committed, and the gate passed with identical numbers,
+byte for byte. Two machines, one truth; the determinism thesis held in the
+field on its first real test.
+
+The 4B model scored its 55,250 pairs in about two and a half GPU-hours and
+produced the campaign's first fully significant sweep: all twelve
+depth-and-alpha configurations beat the champion on dev, every one with a
+solid p-value, the best at +0.0368. Two patterns shifted from the 0.6B
+story. Pure replacement, which had failed at 0.6B, was now clearly
+positive: a better judge needs less of the base's veto. And the gains grew
+with depth rather than flattening, meaning the 4B was finding real
+promotions deep in the candidate list where the small model could not.
+
+The 8B leg turned into an unplanned systems lesson before it produced a
+number. The model's 16 GB of weights plus batch activations quietly
+overflowed the card, and the driver, rather than erroring, silently spilled
+the overflow to system RAM at a thirtieth of the speed: the GPU read "100%
+busy" while throughput halved and kept degrading. The tell, in hindsight,
+was power draw: 190 watts at full utilization on a 350-watt card means
+starved cores, not a working one. The night produced, in order, a
+diagnosis, a driver setting that turns silent spill into a loud
+out-of-memory error, a batch-size arithmetic, and a fifteen-line automatic
+backoff that halves the batch and retries when memory runs out; the backoff
+fired in production twenty minutes after it was written and the run
+finished the night at triple its spilled pace. The whole incident, with
+numbers, became its own explainer (docs/explainers/gpu-memory-explained.md).
+
+The 8B results were the strongest of the campaign and continued the scale
+gradient without a wrinkle: every cell significant, the best at +0.0460,
+with 8B beating 4B beating 0.6B at every single configuration. At 8B the
+blend became fully obsolete: pure replacement was the best cell outright.
+Whatever a bigger judge buys, the campaign now had three cleanly spaced
+points saying it buys steadily more.
+
+Then the round's single declared candidate, the 8B pure rerank over the
+top 50, went to the holdout. It returned +0.0278, with 68 wins against 49
+losses, p=0.096. Not promoted. Fifth catch, and the most informative
+rejection of the campaign: the direction held for the third round in a
+row, the shrinkage from dev was the ordinary 40 percent, and the aggregate
+gap was nearly three points, but 252 of the 369 holdout queries tied, and
+68 against 49 among the 117 that moved is just short of what the bar
+demands. The arithmetic in the findings doc puts it plainly: at that tie
+rate, this holdout can only certify an effect roughly the size dev
+claimed, arriving unshrunk, which is not how dev margins behave.
+
+So the champion stands, and the round closes on the campaign's most useful
+kind of conclusion: not a promotion but a diagnosis. A real effect near
+three points very likely exists; the instrument can no longer see it. The
+bottleneck moved from the retriever to the eval itself, and the next
+investment is not a bigger model but a bigger holdout, through the genq
+pipeline where a model drafts typed queries and a human admits them one by
+one. The 3090 round set out to buy a better reranker and instead measured
+its way back to the project's founding claim: the eval instrument is the
+product.
+
 ## Lessons learned
 
 **The eval instrument is the product.** The most consequential change of the
@@ -346,15 +407,18 @@ cannot distinguish a real two-point gain from noise, so every tuning effort
 upstream of it is guesswork with extra steps. Sharpen the instrument before
 turning knobs.
 
-**The holdout catches what dev enthusiasm cannot.** Four times in two days
-a dev result with a respectable story failed its holdout confirmation: a
-p=0.001 BM25 sweep winner, a +2.9-point fusion margin, a nine-config
-reranker champion, and a p=0.0013 blend candidate. None was a bug or a bad
-idea; each was the ordinary arithmetic of picking the best of many noisy
-tries. Any tuning loop without a locked holdout set is generating exactly
-these numbers and believing them. The flip side got demonstrated too: the
-claims that were real (the encoder swap, the cheap-index stack) passed
-their confirmations without drama.
+**The holdout catches what dev enthusiasm cannot.** Five times across the
+campaign a dev result with a respectable story failed its holdout
+confirmation: a p=0.001 BM25 sweep winner, a +2.9-point fusion margin, a
+nine-config reranker champion, a p=0.0013 blend candidate, and finally an
+8B rerank candidate whose +4.6-point dev margin shrank to +2.8 and landed
+at p=0.096. None was a bug or a bad idea; each was the ordinary arithmetic
+of picking the best of many noisy tries, and the last one is probably a
+real effect the holdout is simply too small to certify. Any tuning loop
+without a locked holdout set is generating exactly these numbers and
+believing them. The flip side got demonstrated too: the claims that were
+real (the encoder swap, the cheap-index stack) passed their confirmations
+without drama.
 
 **Negative results recorded are institutional memory.** The findings docs
 give losing experiments the same treatment as winners: exact deltas,
@@ -376,10 +440,15 @@ scar tissue worth writing down. Probe with a small batch before committing
 to a long GPU run, because a config error discovered forty minutes in costs
 forty minutes. Checkpoint incrementally, so an interrupted scoring run
 resumes instead of restarting; the extendable cache design gave this for
-free. Emit visible progress lines, because a silent multi-minute process is
-indistinguishable from a hung one. And know the signature of a wedged GPU
-job: zero progression across checks, not low wattage, since a card can draw
-busy-looking power while doing nothing useful.
+free. Emit visible progress lines with a rate and an ETA, because a silent
+multi-minute process is indistinguishable from a hung one and a decaying
+rate is the fingerprint of memory pressure. Watch shared GPU memory and
+power draw, not utilization: a card oversubscribed into silent system-RAM
+spill reports 100% busy while starved cores idle at half wattage. And make
+failure loud, cheap, and self-correcting, in that order: an error you can
+see, a checkpoint that caps the loss, and a backoff that halves the batch
+and retries. The full case study is
+docs/explainers/gpu-memory-explained.md.
 
 ## Glossary
 

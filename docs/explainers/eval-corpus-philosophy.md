@@ -1,7 +1,8 @@
 # Eval corpus philosophy: getting the most out of a fixed golden set
 
 Written 2026-07-30, mid-campaign, after four sweep-inflation catches and six
-holdout consultations. This doc explains the why behind the dev/holdout
+holdout consultations (updated 2026-07-31: five catches, seven
+consultations, see the receipts). This doc explains the why behind the dev/holdout
 discipline the other docs enforce, and the playbook for running an extensive,
 long-lived tuning campaign against a golden set that is expensive to grow.
 
@@ -182,6 +183,13 @@ Every rule above earned its place by catching something here:
 4. 0.6B blend: dev +0.0233 at p=0.0013; holdout +0.0086 at p=0.62. The
    subtle one: direction held, power floor won. Real-but-small and
    luck-inflated look identical on dev.
+5. 8B rerank (the 3090 round): dev +0.0460, best of 24 cells across two
+   models; holdout +0.0278, 68/49, p=0.096. The teaching one: ordinary
+   shrinkage, direction firmly held, aggregate gap of almost three points,
+   and still short, because 252 of 369 queries tied and the sign test only
+   counts movers. The power floor is higher than the naive +0.02 estimate
+   for tie-heavy configs; this is why floors get measured per workload, not
+   assumed.
 
 Against that: the two promotions (3-large@3072 at +0.0501, cheap-index stack
 at +0.0392) both cleared holdout on the first and only declared shot, with

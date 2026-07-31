@@ -98,9 +98,10 @@ wrong.
 
 - **Judge quality is everything; architecture is nothing.** Same
   cross-encoder wiring: MiniLM (22M, 2021) actively degrades a strong dense
-  base at every depth, bge-v2-m3 (568M, 2024) is a wash, Qwen3-0.6B (2025)
-  is mildly positive, Qwen3-4B is strongly positive on dev. The generation
-  gradient dwarfs every tuning knob.
+  base at every depth, bge-v2-m3 (568M, 2024) is a wash, and the Qwen3
+  family scales cleanly (0.6B mildly positive, 4B +0.0368, 8B +0.0460 best
+  cells on dev, every configuration ordered by model size). The generation
+  and scale gradient dwarfs every tuning knob.
 - **A reranker cannot lift a strong base much, but it fully repairs a cheap
   one.** The holdout-confirmed result: dense-3large@256 (a 12x smaller
   index, far below full width alone) plus a Qwen3-0.6B blend is
@@ -110,9 +111,15 @@ wrong.
 - **Depth tells you about the judge.** 0.6B's gains were flat in scoring
   depth; 4B's grow with it (top50 > top20 > top10 on dev): a better judge
   finds real promotions deeper in the candidate list.
-- Whether 4B (or 8B) finally beats the full-width champion outright is this
-  round's open question, and it gets exactly one pre-declared holdout shot;
-  see `docs/explainers/eval-corpus-philosophy.md` for why.
+- **The bigger the judge, the less the blend matters.** At 0.6B, blending
+  was the only positive mode; at 8B, pure replacement won outright. The
+  blend is insurance against a judge that is confident and wrong, and a
+  good enough judge stops needing it.
+- The round's holdout answer: the 8B candidate shrank from +0.0460 (dev) to
+  +0.0278 and missed the bar at p=0.096, direction intact. Not promoted;
+  the binding constraint is now the holdout's statistical power, not judge
+  quality; see `docs/explainers/eval-corpus-philosophy.md` for why that
+  verdict is trustworthy.
 
 ## Where the money and time actually go
 
