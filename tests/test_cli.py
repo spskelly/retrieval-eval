@@ -158,3 +158,16 @@ def test_format_progress_hours_eta():
 def test_format_progress_no_rate_yet():
     from evalharness.cli import format_progress
     assert format_progress(0, 10, 0.0) == "0/10 pairs | 0.0 pairs/s | eta ?"
+
+
+def test_format_progress_resume_baseline_excluded_from_rate():
+    from evalharness.cli import format_progress
+    # resumed run: 2500 cached at start, 1000 newly scored in 100s
+    # rate must reflect only new work; eta covers what remains
+    line = format_progress(3500, 5500, 100.0, baseline=2500)
+    assert line == "3500/5500 pairs | 10.0 pairs/s | eta 3m 20s"
+
+
+def test_format_progress_resume_start_no_new_work_yet():
+    from evalharness.cli import format_progress
+    assert format_progress(2500, 5500, 0.5, baseline=2500).endswith("eta ?")

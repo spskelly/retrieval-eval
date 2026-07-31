@@ -15,7 +15,7 @@ from evalharness.dataset import (dataset_sha, load_corpus, load_golden_set,
 from evalharness.dense import DenseRetriever, load_cache, save_cache
 from evalharness.rerank import (RerankedRetriever, build_rerank_cache,
                                 crossencoder_score_fn, load_rerank_cache,
-                                save_rerank_cache)
+                                pair_key, save_rerank_cache)
 from evalharness.embed import build_cache, openai_embed_fn
 from evalharness.genq import generate_questions
 from evalharness.llm import anthropic_complete
@@ -141,8 +141,11 @@ def _cmd_embed(args) -> int:
     return 0
 
 
-def format_progress(done: int, total: int, elapsed: float) -> str:
-    rate = done / elapsed if elapsed > 0 else 0.0
+def format_progress(done: int, total: int, elapsed: float,
+                    baseline: int = 0) -> str:
+    # baseline = pairs already cached when the run started; excluded from the
+    # rate so a resume shows the true scoring speed, not a cache-skip spike
+    rate = (done - baseline) / elapsed if elapsed > 0 else 0.0
     if rate > 0:
         secs = (total - done) / rate
         eta = (f"{int(secs // 3600)}h {int(secs % 3600 // 60):02d}m"
@@ -184,6 +187,10 @@ def _cmd_rerank_score(args) -> int:
     # next invocation resumes from the saved cache via the incremental path
     chunk = max(args.checkpoint_every, args.batch_size)
     done = 0
+    # pairs already scored before this run: excluded from rate/eta so a
+    # resumed run reports its true speed instead of a cache-skip spike
+    already = sum(1 for q, d in pairs
+                  if cache and pair_key(q, d) in cache.scores)
     t0 = time.monotonic()  # after model load, so the rate is scoring-only
     calls = 0
 
@@ -195,7 +202,7 @@ def _cmd_rerank_score(args) -> int:
         calls += 1
         if calls % 10 == 0:
             print(f"  [{time.strftime('%H:%M:%S')}] "
-                  f"{format_progress(offset + chunk_done, len(pairs), time.monotonic() - t0)}",
+                  f"{format_progress(offset + chunk_done, len(pairs), time.monotonic() - t0, baseline=already)}",
                   flush=True)
 
     for start in range(0, len(pairs), chunk):
@@ -207,7 +214,7 @@ def _cmd_rerank_score(args) -> int:
         save_rerank_cache(cache, out_prefix, manifest())
         done = min(start + chunk, len(pairs))
         print(f"[{time.strftime('%H:%M:%S')}] scored "
-              f"{format_progress(done, len(pairs), time.monotonic() - t0)} "
+              f"{format_progress(done, len(pairs), time.monotonic() - t0, baseline=already)} "
               f"({len(cache.scores)} in cache, checkpoint saved)", flush=True)
     print(f"wrote {args.out}.json ({len(cache.scores)} pair scores)", flush=True)
     return 0
