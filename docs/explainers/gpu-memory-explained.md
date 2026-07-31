@@ -134,6 +134,40 @@ similar-length texts so batches stop padding everything to the longest
 member; a future `rerank-score` improvement worth an estimated 15-25% on
 mixed-length corpora).
 
+## Hardening: from correct sizing to automatic recovery
+
+Sizing arithmetic gives a good starting batch, but variable-length inputs
+make any fixed choice a bet: batches pad to their longest member, so memory
+per batch varies, and allocator fragmentation grows over a long run. The
+batch that fits for twenty minutes can OOM in hour three. Sizing for the
+worst-case batch wastes throughput on every normal one.
+
+The better posture is three layers, each turning a worse failure into a
+cheaper one:
+
+1. **Make failure loud.** The driver's sysmem fallback policy set to "prefer
+   no fallback" converts a silent 30x slowdown into an immediate
+   OutOfMemoryError. You cannot recover from a failure you cannot see.
+2. **Make failure cheap.** Frequent checkpoints with content-addressed
+   resume mean a dead run loses minutes, and a restart skips everything
+   already done.
+3. **Make failure self-correcting.** Catch the OOM at the scoring call,
+   clear the allocator pool, halve the batch size, and retry the SAME
+   batch; nothing is lost, and the reduction sticks so the run does not
+   thrash against the ceiling. Non-memory errors still re-raise: a CUDA
+   assert should kill the run, not be retried.
+
+With all three in place the sizing decision inverts: start at the
+optimistic batch size and let the run find its own ceiling. This repo's
+implementation is ~15 lines (`_score_with_backoff` in rerank.py), and it
+paid for itself the night it was written: launched at batch 16, one
+long-document batch tripped OOM twenty minutes in, the run printed
+`cuda oom: retrying at batch size 8` and finished the night at 6.5 pairs/s
+without losing a pair. One caveat for eval work: batch size can wiggle
+float last-bits, so a backoff like this belongs UPSTREAM of a rounding
+boundary (here, scores round to 6 decimals before the cache commits), where
+the wiggle is guaranteed invisible.
+
 ## Epilogue: the resolution, by the numbers
 
 The restart with `--batch-size 16` settled it. Working set fully resident
