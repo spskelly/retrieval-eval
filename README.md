@@ -143,6 +143,8 @@ Explainers, one concept each, written for readers new to retrieval eval:
   blend
 - `docs/eval-corpus-philosophy.md` - dev vs holdout, sweep inflation, and
   stretching a fixed query set
+- `docs/gpu-memory-explained.md` - sizing local inference; a sysmem-fallback
+  slowdown case study
 
 Campaign records: `docs/tuning-story.md` (the narrative, start here),
 `docs/tuning-findings.md` (every number and sign test),
