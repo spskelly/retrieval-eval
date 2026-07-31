@@ -127,7 +127,7 @@ golden set as something to be maintained, not trusted blindly.
 
 ## Caveat: the audit flags, it does not correct, and here is why that matters
 
-It is tempting to read "43 gold labels suspect" and bulk-drop those examples to
+It is tempting to read "42 gold labels suspect" and bulk-drop those examples to
 "clean" the eval. Do not. Two facts make that a mistake:
 
 1. **The labels are expert annotations, faithfully converted.** This golden set

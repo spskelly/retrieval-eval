@@ -34,8 +34,22 @@ scale regardless of how many gold docs it has. Three properties earn it the
 headline slot: it uses ALL gold docs and their grades, not just the first;
 its position discount is smooth (rank 2 is mildly worse than rank 1, not
 half as good, log2 discount vs mrr's 1/rank cliff); and with linear gain
-(grade over log, matching trec_eval) the numbers are directly comparable to
-published BEIR baselines. The @10 window is pragmatic: roughly "the first
+(grade over log, matching trec_eval) the numbers are intended to be
+directly comparable to published BEIR baselines.
+
+One honest caveat about that comparability claim, because this corpus
+cannot test it. SciFact's grades are all 1, and on binary labels linear
+gain and exponential gain (2^rel - 1) are IDENTICAL, so a gain-function
+mismatch against BEIR's configuration would be structurally invisible
+here. The 1.3-point offset against the published Elasticsearch BM25
+baseline is attributed to BM25 variant and tokenizer, which is a
+reasonable reading, but "matches trec_eval conventions" is currently an
+argument from the formula rather than a verified result. Converting it
+into a measurement is cheap and worth doing: score one run through
+`pytrec_eval` with BEIR's exact config and diff against this
+implementation's `ndcg@10`. Agreement to four decimals upgrades the claim
+to "validated against pytrec_eval"; disagreement finds a real bug in a
+published number. Either outcome beats the assumption. The @10 window is pragmatic: roughly "the first
 page of results," and the depth a RAG pipeline might actually stuff into a
 context window.
 

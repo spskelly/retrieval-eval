@@ -85,9 +85,16 @@ findings doc. Holdout consultations: 7.
 
 **Remaining (reordered by what the round proved):** genq typed-query growth
 is now THE priority: the holdout's power, not reranker quality, blocks
-promotion (a ~+0.03 real effect cannot clear 369 tie-heavy queries);
-tokenizer stemming branch (optional); gated fusion (deferred, likely dead
-per revisit round);
+promotion (a ~+0.03 real effect cannot clear 369 tie-heavy queries), and
+the growth should target HARD queries (mine-confusers / typed genq) since
+only queries where systems disagree carry information; validate `ndcg@10`
+against `pytrec_eval` with BEIR's config (SciFact's binary grades make a
+linear-vs-exponential gain mismatch structurally invisible, so the
+"comparable to published baselines" claim is currently unverified; one
+hour of work either way); log the observed cross-platform score spread the
+6-decimal rounding absorbs, so determinism-explained can cite a measured
+margin instead of an argument; tokenizer stemming branch (optional); gated
+fusion (deferred, likely dead per revisit round);
 `sweep` command (candidate follow-up): automated dev grid search plus a
 pre-registered selection rule applied mechanically, ending in exactly one
 holdout shot per invocation and a PROMOTED / NOT PROMOTED verdict - the
@@ -114,7 +121,7 @@ number to be a little worse than dev; that shrinkage is normal (regression to
 the mean), not a bug.
 
 **W3. Do not "repair" expert labels; the audit misreads the task.** Earlier
-drafts of this roadmap called for dropping the ~43 gold labels the audit pass
+drafts of this roadmap called for dropping the 42 gold labels the audit pass
 flagged as suspect. That was wrong, and the reason is important. Our 300-query
 golden set reproduces the upstream SciFact expert qrels with ZERO mismatches
 (verified against `data/scifact/raw/scifact/qrels/test.tsv`), so a "suspect"
@@ -130,8 +137,12 @@ should override expert annotations wholesale on that basis. The audit stays
 valuable as a flag ("defensible miss"), never as an auto-applied edit. If a
 genuine conversion or annotation error ever surfaces, it goes through the same
 human `review` queue one at a time, not a bulk drop. Practical consequence: the
-label-noise ceiling on measurable gains is smaller than a raw "43 suspects"
+label-noise ceiling on measurable gains is smaller than a raw "42 suspects"
 count implies, because most of those are methodology mismatches, not errors.
+(Counts, once, from `docs/campaign/audit-findings.md`: 74 flagged misses, of
+which 42 gold-label-suspect and 15 retrieval-defensible, categories
+overlapping. Cite those rather than restating from memory; only the 15
+supports any ceiling argument, and only directionally.)
 
 **W4. Any golden-set change invalidates every baseline.** `dataset_sha` is a
 hash of the full golden set, and `compare`/`diff` refuse or warn across
@@ -189,7 +200,7 @@ are expert-grade), so Phase 1 is now just the split plus a one-time re-baseline.
        evalharness run --retriever dense  --dim 768  $E $C --out baselines/dev_dense768.json
        evalharness run --retriever dense  --dim 1536 $E $C --out baselines/dev_dense1536.json
        evalharness run --retriever hybrid --dim 1536 $E $C --out baselines/dev_hybrid.json
-3. **(Optional, keep as a flag not an action) triage the audit's 43 suspects.**
+3. **(Optional, keep as a flag not an action) triage the audit's 42 suspects.**
    The discriminating question for each is "does the gold abstract plausibly
    source this claim" (reading comprehension), not "is the science correct"
    (expertise). A triage pass can separate genuine errors from methodology

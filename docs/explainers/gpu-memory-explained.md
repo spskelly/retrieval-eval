@@ -63,12 +63,24 @@ Worked example from the incident, all numbers observed:
 - Batch 32 produced a ~34 GB working set, so activations were ~18 GB, or
   ~0.55 GB per sample (long sequences: query + full abstract, padded to the
   longest in the batch).
-- Budget: 7 / 0.55 = batch ~12. So batch 16 is borderline, batch 8 is safe.
+- Budget: 7 / 0.55 = batch ~12. So batch 16 looks borderline, batch 8 safe.
 
 Then confirm with one or two trials, watching Shared GPU memory for the
 first few minutes: near zero means fully resident, done; climbing means step
 down once more. This converges in two attempts, which is not "trial and
 error" so much as arithmetic with a verification step.
+
+**And the verification step matters, because this model is deliberately
+crude.** In the incident it predicted batch 16 would not fit; batch 16 then
+ran fully resident at 22.3/24.0 GB with 1.7 GB to spare. The reason is
+padding, the same non-linearity described above: per-sample cost is not a
+constant. A batch of 32 pads every sample to the longest of 32 draws, while
+a batch of 16 pads to the longest of 16, which is shorter in expectation.
+So a per-sample figure measured at batch 32 OVERESTIMATES the cost at batch
+16. That error direction is the useful part: the linear model is
+conservative, which is what you want from a first guess, and the gap
+between its prediction and reality is exactly why the empirical check is
+not optional.
 
 Two intuitions worth keeping:
 
@@ -160,19 +172,38 @@ cheaper one:
 With all three in place the sizing decision inverts: start at the
 optimistic batch size and let the run find its own ceiling. This repo's
 implementation is ~15 lines (`_score_with_backoff` in rerank.py), and it
-paid for itself the night it was written: launched at batch 16, one
+paid for itself the night it was written: relaunched at batch 16, one
 long-document batch tripped OOM twenty minutes in, the run printed
-`cuda oom: retrying at batch size 8` and finished the night at 6.5 pairs/s
-without losing a pair. One caveat for eval work: batch size can wiggle
-float last-bits, so a backoff like this belongs UPSTREAM of a rounding
-boundary (here, scores round to 6 decimals before the cache commits), where
-the wiggle is guaranteed invisible.
+`cuda oom: retrying at batch size 8` and continued without losing a pair.
+
+One caveat for eval work, stated carefully because the tempting version of
+it is wrong: changing batch size changes scores slightly (padding and
+accumulation order differ), and at fp16, whose relative epsilon is around
+1e-3, that difference is orders of magnitude too large for a 6-decimal
+rounding grid to absorb. Rounding does not make a mid-run batch change
+invisible. What makes the backoff SAFE is that it happens on the far side
+of the determinism boundary: these scores are computed once and committed,
+the cache's content hash is what downstream runs pin, and nothing ever
+re-derives a score to compare against. A self-adjusting batch size is fine
+wherever results are committed rather than recomputed; it would NOT be fine
+in a path that expects two runs to agree bit-for-bit.
 
 ## Epilogue: the resolution, by the numbers
 
-The restart with `--batch-size 16` settled it. Working set fully resident
-(dedicated 22.3/24.0 GB, shared 0.1 GB), throughput a steady 4.2-4.4
-pairs/s against the spilled run's 1.4 declining toward 0.8: a 3-5x
-recovery from halving the batch size, because the batch was never the
-throughput lever; residency was. The 1.7 GB of unspent headroom is not
-waste; it is what keeps hour eight of the run looking like hour one.
+Three phases of the same 8B workload, one corpus, one card:
+
+| phase | batch | residency | throughput |
+|---|---|---|---|
+| spilled | 32 | ~10 GB in system RAM | 1.4 pairs/s, decaying toward 0.8 |
+| resident | 16 | 22.3/24.0 GB, 0.1 GB shared | 4.2-4.4 pairs/s at first measure |
+| resident, after backoff | 8 (auto) | comfortable headroom | ~6.5 pairs/s sustained |
+
+Two things in that table are worth not glossing over. First, the recovery
+from spilling is 3-5x, and it came from making the working set FIT, not
+from any tuning knob. Second, the fastest phase is the smallest batch,
+which looks backwards until you account for padding: smaller batches waste
+less compute padding short documents up to the longest member, and the
+fresh process carried none of the earlier run's allocator fragmentation.
+Batch size was never the throughput lever in either direction; residency
+was, and padding waste was the tiebreaker. The unspent VRAM headroom is not
+waste either; it is what keeps hour eight looking like hour one.

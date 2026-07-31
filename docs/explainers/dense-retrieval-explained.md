@@ -65,10 +65,15 @@ ranking work on most queries.
   small@1536's nDCG.
 - Across models at EQUAL width, the better encoder wins big: 3large@1536
   0.7701 vs small@1536 0.7296 on test-300.
-- The crossover: **3large@256 exactly ties small@1536** (0.7295 vs 0.7296).
-  A better model at one sixth the storage matches the lesser model. When
-  choosing between a wider cheap model and a narrower good one, take the
-  narrower good one.
+- The crossover: **3large@256 matches small@1536** (0.7295 vs 0.7296 on
+  SciFact test-300). A better model at one sixth the storage matches the
+  lesser model, so when choosing between a wider cheap model and a narrower
+  good one, take the narrower good one. Worth stating precisely, since the
+  numbers invite over-reading: a 0.0001 gap on one corpus at n=300 is
+  parity within the eval's resolution, not exact equality as a property of
+  the models. The portable claim is "roughly ties"; the coincidence of the
+  fourth decimal is not evidence of anything, and confirming even the
+  rough version would need a second corpus this project has not run.
 - Width is a real quality lever at the top too: 3large@3072 beat 3large@1536
   and became the confirmed champion (0.777).
 - And the capstone (see the findings doc): 3large@256 PLUS a top-20 rerank

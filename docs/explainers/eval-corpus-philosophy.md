@@ -180,9 +180,17 @@ around it changes:
   extracts more evidence from the same movers. Legitimate only if declared
   as the round's test BEFORE the shot: switching tests after the current
   one says no is p-hacking with better vocabulary.
-- **Know the true ceiling, and when to stop.** Perfect scores are not
-  reachable: the audit's ~43 defensible-miss labels put the effective
-  ceiling well below 1.0. Near it, the campaign's ending question is
+- **Know the true ceiling, and when to stop.** Perfect scores are probably
+  not reachable, though this project should be careful about which number
+  it cites for that. The audit's 42 "gold label suspect" flags do NOT
+  support a ceiling argument: W3 and the golden-set doc argue at length
+  that most are a general-purpose model misreading claim-verification
+  methodology, and a ceiling claim built on them would contradict our own
+  reading of them. The defensible number is the 15 "retrieval defensible"
+  cases, where the retrieved document answers the claim as well as the
+  labeled gold, and even that is directional evidence from a single LLM
+  pass rather than a measured ceiling. Near it, the campaign's ending
+  question is
   allowed to change from "can we prove +0.02?" to "is +0.02 worth
   anything?" Practical significance, not statistical significance, is what
   legitimately ends a tuning campaign.

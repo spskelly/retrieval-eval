@@ -47,16 +47,40 @@ one-time steps whose OUTPUTS are committed:
 
 - Embeddings come from an API that could drift or vanish; they are fetched
   once and committed as a content-addressed cache.
-- Cross-encoder scores vary at the last float bit across GPU, CPU, batch
-  size, and CUDA version; they are computed once, rounded to 6 decimals,
-  and committed.
+- Cross-encoder scores vary across GPU, CPU, batch size, and CUDA version,
+  and at fp16 that variation is far larger than it sounds: fp16's relative
+  epsilon is around 1e-3, so a single-step difference on a logit near 1.0
+  moves the value about a thousand times further than the cache's 1e-6
+  rounding grid. Rounding does NOT tame this. What makes the rerank path
+  deterministic is that the scores are computed ONCE and committed, with the
+  cache's content hash as the anchor; re-scoring the same pairs on other
+  hardware is not expected to reproduce them bit-for-bit, and nothing
+  downstream ever re-derives them.
 
 Eval time is pure numpy and dictionary lookups over those committed
 artifacts, with two anti-noise rules at the ranking boundary: scores round
-to 6 decimals before sorting (so platform float noise cannot flip a
-near-tie) and residual ties break lexicographically by doc_id (so "equal"
-means the same order everywhere). A cache miss at eval time is a hard
-error, never a silent model call.
+to 6 decimals before sorting and residual ties break lexicographically by
+doc_id (so "equal" means the same order everywhere). A cache miss at eval
+time is a hard error, never a silent model call.
+
+The rounding is load-bearing for the DENSE path specifically, and it is
+worth being precise about why: there the inputs are frozen committed bytes
+and the only thing that varies is BLAS accumulation order over 3,072 fp32
+terms, which lands error at roughly 1e-6 or below, i.e. at the rounding
+grid. That is the case rounding was designed for. The cross-OS CI job is
+the empirical check that it holds; the actual observed cross-platform
+spread has not been logged as a number, so "comfortably below the decision
+resolution" is currently an argument rather than a measurement, and should
+be labeled as such until one is recorded.
+
+Rounding also has a property worth naming rather than eliding: it
+MANUFACTURES ties (two genuinely different scores can round to the same
+value), and the doc_id tie-break then resolves them the same way every
+time. That is deterministic but not neutral: it systematically favors
+lower doc_ids. Harmless when doc_id correlates with nothing about
+relevance, which is plausible on SciFact's arbitrary identifiers, but
+"deterministic" and "unbiased" are different properties and only the first
+one is guaranteed here.
 
 This is the pattern worth stealing: draw a line through the system, put
 everything nondeterministic on the far side of it, and move data across the

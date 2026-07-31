@@ -47,7 +47,7 @@ study of homeless children's mental health, because that study is where the
 claim came from. A reviewer (human or LLM) judging by topical overlap will
 confidently call this label wrong. It is not wrong.
 
-This is why the audit's ~43 "suspect" labels were NOT repaired (roadmap
+This is why the audit's 42 "suspect" labels were NOT repaired (roadmap
 warning W3): our conversion reproduces the upstream expert qrels with zero
 mismatches, so a suspect verdict is one general-purpose model disagreeing
 with domain annotators who had context it lacks. The audit stays valuable as

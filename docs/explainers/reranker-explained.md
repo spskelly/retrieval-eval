@@ -44,11 +44,15 @@ those. Per query that is 50 forward passes instead of 5,183, a 100x saving,
 in exchange for one hard limitation worth stating twice:
 
 **A reranker reorders; it cannot recover.** If the gold document is not in
-the base's top 50, no reranker, however good, can surface it. Reranking
-buys precision (better ordering of what was found), never recall (finding
-what was missed). On this corpus the base's top-50 recall is high, which is
-what makes the second stage worth paying for. On a corpus where stage one
-misses badly, the fix belongs in stage one.
+the base's top 50, no reranker, however good, can surface it. The precise
+version, since the loose one misleads: reranking can absolutely improve
+recall-style metrics INSIDE the funnel (moving gold from rank 30 to rank 8
+raises hit@10), but it can never improve recall AT the funnel's width
+(hit@50 here is fixed by the base retriever, whatever the reranker does).
+What is bounded is the candidate set, not the metric. On this corpus the
+base's top-50 recall is high, which is what makes the second stage worth
+paying for. On a corpus where stage one misses badly, the fix belongs in
+stage one.
 
 `--top-n` (scoring) and `--rerank-top-n` (eval) control the funnel width:
 score the base's top 50 once, then experiment freely with reranking only the
@@ -59,9 +63,16 @@ top 10 or 20 by subsetting the cached pairs.
 A cross-encoder score depends on exactly three things: the model, the query
 text, and the document text. Nothing about the corpus, the metric, or the
 rest of the pipeline. So the expensive step runs ONCE per model
-(`rerank-score`, the only code in the repo that touches torch): all 55,450
-(query, doc) pairs from the base's top-50, scored on GPU, rounded to 6
-decimals, committed to git as a content-addressed cache (~11 MB).
+(`rerank-score`, the only code in the repo that touches torch): the base's
+top-50 for all 1,109 queries, which is 55,450 submitted (query, doc) pairs
+but **55,250 unique ones**, scored on GPU and committed to git as a
+content-addressed cache (~8 MB). The 200-pair gap is not a typo and is
+worth understanding: pairs are keyed by sha256 of the query and document
+text, and a handful of SciFact queries appear under different query_ids
+with byte-identical text, so their identical candidate lists collapse onto
+cache entries that already exist. Both numbers are correct; they count
+different things, and the campaign docs quote the unique count because that
+is what the cache and its content hash actually contain.
 
 Every experiment afterward is a dictionary lookup. No GPU, no torch, no
 model download, no float nondeterminism across machines; anyone can rerun
@@ -126,7 +137,7 @@ wrong.
 | step | cost | frequency |
 |---|---|---|
 | embed corpus + queries | ~$0.20 API (3-large) | once per embedding model |
-| score rerank pairs | GPU-hours (0.6B: <1h laptop; 4B: 2.5h; 8B: ~11h on a 3090) | once per reranker model |
+| score rerank pairs | GPU-hours (0.6B: <1h laptop; 4B: 2.5h; 8B: ~2.5h at the corrected batch size, and ~11h at the pathological spilled rate that prompted `docs/explainers/gpu-memory-explained.md`) | once per reranker model |
 | any eval run | seconds, CPU, free | unlimited |
 | any sweep/sign test | seconds, CPU, free | unlimited |
 
