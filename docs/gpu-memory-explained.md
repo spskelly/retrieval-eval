@@ -102,5 +102,43 @@ decays over minutes is precisely the fingerprint that distinguishes memory
 pressure (progressive) from a content-heavy chunk (flat but slower).
 
 Throughput is the only metric that cannot lie about whether the GPU is
-actually fed. Utilization, temperature, and power all kept claiming the
-incident run was healthy.
+actually fed. Utilization and temperature kept claiming the incident run was
+healthy. Power, in hindsight, was telling the truth the whole time; the next
+section is how to read it.
+
+## The power-draw tell, and what tuning can and cannot buy
+
+A compute-limited GPU pulls toward its power cap. The incident run reported
+100% utilization while drawing ~190 W on a 350 W card: cores scheduled but
+starved, spending most of each cycle waiting on memory. **Low power draw at
+full utilization is the one-glance diagnostic for a bandwidth-bound
+workload**, and large-model inference is usually bandwidth-bound: every
+batch streams all 16 GB of weights through the cores, so the ceiling is how
+fast VRAM can feed them, not how fast they can multiply.
+
+That diagnosis sorts the tuning menu cleanly. For a bandwidth-bound run,
+these knobs do nothing: raising the power limit (the run is far below the
+cap), core overclocks (faster cores wait faster), and spending the last
+gigabyte of VRAM headroom on a bigger batch (batching gains are single-digit
+percent; the re-spill they risk costs 3-5x, and headroom exists to absorb
+allocator fragmentation over a long run). A VRAM overclock does target the
+real bottleneck, but GDDR6X pushed past stability silently error-corrects
+and retries, which can LOWER net throughput while showing no errors; a small
+maybe is a poor trade against an overnight crash.
+
+The levers that genuinely move a bandwidth-bound workload change the work,
+not the card: quantization (int8 halves the bytes streamed per pass, at the
+price of being a DIFFERENT model whose scores fork the cache; a deliberate
+experiment, not a mid-run switch) and length-sorted batching (grouping
+similar-length texts so batches stop padding everything to the longest
+member; a future `rerank-score` improvement worth an estimated 15-25% on
+mixed-length corpora).
+
+## Epilogue: the resolution, by the numbers
+
+The restart with `--batch-size 16` settled it. Working set fully resident
+(dedicated 22.3/24.0 GB, shared 0.1 GB), throughput a steady 4.2-4.4
+pairs/s against the spilled run's 1.4 declining toward 0.8: a 3-5x
+recovery from halving the batch size, because the batch was never the
+throughput lever; residency was. The 1.7 GB of unspent headroom is not
+waste; it is what keeps hour eight of the run looking like hour one.
