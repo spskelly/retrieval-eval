@@ -218,6 +218,55 @@ deployments** - a 12x smaller index with no detectable quality loss on either
 split. The reranker's role on this corpus is now precisely characterized: it
 cannot improve a strong base's ordering, but it fully repairs a cheap one.
 
+## Qwen3-4B leg (2026-07-30): first sweep where every cell wins on dev.
+## Holdout PENDING, deliberately untouched.
+
+The desktop 3090 came online, unblocking the large-reranker legs the 0.6B
+blend trend justified. `rerank-qwen3-4b` committed: the same 55,250 pairs as
+the three bakeoff caches (dense-3large@3072 top-50 on golden-full), scored
+with `Qwen/Qwen3-Reranker-4B` at fp16, ~80 GPU-minutes. Machine change is
+covered by the determinism boundary (cache commits rounded scores), and the
+desktop reproduced the committed BM25 dev baseline byte-identically before
+any scoring (gate passed on regenerated data, same dataset_sha).
+
+Dev sweep, 12 configs (top_n in {10, 20, 50} x alpha in {0.3, 0.5, 0.7,
+1.0}), vs dense-3large@3072 at 0.7759 (740 queries):
+
+| config | ndcg@10 | W/L | p |
+|---|---|---|---|
+| top10 a=0.3 | 0.7800 (+0.0041) | 59/19 | <0.0001 |
+| top10 a=0.5 | 0.7890 (+0.0131) | 98/46 | <0.0001 |
+| top10 a=0.7 | 0.8017 (+0.0258) | 130/74 | 0.0001 |
+| top10 a=1.0 | 0.8016 (+0.0257) | 127/84 | 0.0037 |
+| top20 a=0.3 | 0.7869 (+0.0110) | 83/25 | <0.0001 |
+| top20 a=0.5 | 0.7975 (+0.0216) | 117/47 | <0.0001 |
+| top20 a=0.7 | 0.8088 (+0.0329) | 148/77 | <0.0001 |
+| top20 a=1.0 | 0.8074 (+0.0315) | 144/93 | 0.0011 |
+| top50 a=0.3 | 0.7894 (+0.0135) | 94/31 | <0.0001 |
+| top50 a=0.5 | 0.8003 (+0.0244) | 125/51 | <0.0001 |
+| top50 a=0.7 | **0.8127 (+0.0368)** | 153/79 | <0.0001 |
+| top50 a=1.0 | 0.8087 (+0.0328) | 145/100 | 0.0048 |
+
+Three breaks from the 0.6B pattern:
+
+1. **Magnitude.** Best cell +0.0368, 58% larger than the 0.6B blend's best
+   dev delta (+0.0233), and more than 4x the +0.0086 that fell to the holdout
+   power floor last round. The stronger-model-widens-the-effect hypothesis is
+   so far behaving exactly as predicted on dev.
+2. **Pure replacement works now.** a=1.0 is positive and significant at every
+   depth (0.6B pure rerank was the config that failed holdout). The blend
+   still beats pure at every depth, so the repair effect persists, but it is
+   no longer load-bearing; with 4B it is a refinement.
+3. **Gains grow with depth.** top50 > top20 > top10 at every alpha: the 4B
+   model finds real promotions deep in the candidate list, where 0.6B was
+   flat-to-decaying. Deeper scoring is where the extra capacity shows up.
+
+Standard caveats, standard discipline: 12-cell sweep, so W2 inflation applies
+to the best cell; every prior round shrank on holdout. The holdout has NOT
+been consulted (still at six lifetime consultations). Next: score the 8B
+cache on the same pairs, sweep it identically, then declare ONE candidate
+across both models for the round's single holdout shot.
+
 ## What this sets up
 
 - Phase 2 structural levers (tokenizer stopwords+stemming branch,

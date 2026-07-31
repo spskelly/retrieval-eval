@@ -69,9 +69,18 @@ direction held, underpowered, not promoted (4th inflation catch). Cheap-index
 finding: @256 + blend top-20 indistinguishable from full width (dev). Fusion
 vs 3-large arm measured dead. See findings doc.
 
-**Remaining:** Qwen3-4B/8B rerank legs on the desktop 3090 (the 0.6B blend
-trend justifies it); genq typed-query growth to raise the holdout power
-floor; tokenizer stemming branch (optional); gated fusion (deferred).
+**Also done (2026-07-30): desktop 3090 online, Qwen3-4B leg scored and swept
+on dev.** Environment reproduced from scratch (fresh venv, regenerated data,
+BM25 dev gate passed byte-identical vs the laptop baseline). `rerank-qwen3-4b`
+cache committed (same 55,250 pairs as the bakeoff). Dev sweep: all 12
+top_n x alpha configs positive AND significant, first time in the campaign;
+best top-50 a=0.7 +0.0368 (153/79, p<1e-4), 4x the margin that fell to the
+power floor last round. Holdout untouched. See findings doc.
+
+**Remaining:** Qwen3-8B leg (weights downloaded, scoring run pending), then
+ONE declared candidate across 4B/8B for the round's single holdout shot; genq
+typed-query growth to raise the holdout power floor; tokenizer stemming
+branch (optional); gated fusion (deferred, likely dead per revisit round).
 
 ## Warnings, all of them, up front
 
