@@ -145,6 +145,56 @@ campaign that cannot trust old numbers re-spends eval budget re-measuring
 them. Determinism is not just reproducibility hygiene; it is what lets
 negative results stay spent forever.
 
+## The ceiling effect: why progress raises the price of proof
+
+A subtlety that only becomes visible late in a campaign: the better the
+champion gets, the more evidence every further improvement costs, and it
+happens through two compounding mechanisms.
+
+First, headroom compression. At nDCG 0.65 a plausible improvement was five
+points; at 0.78 it is two, and detectability scales with the square root of
+sample size, so halving the effect quadruples the queries needed to certify
+it. Second, and less obvious: **better systems agree more.** A query both
+the champion and the challenger get exactly right is a tie, and ties
+contribute nothing to the sign test. Early comparisons had hundreds of
+deciding queries; the 8B holdout shot had 117 of 369, because both systems
+now ace two thirds of the set. Approaching the ceiling shrinks the effect
+AND the effective sample simultaneously. The 3090 round's rejection
+(+0.0278, direction firmly held, p=0.096) is this arithmetic in the wild.
+
+The wrong response is loosening the bar. The p-threshold is not a bar on
+effect size; it is a cap on how often the process is allowed to fool
+itself, and that error rate has no reason to grow just because progress got
+harder. Late-stage gains are precisely where the temptation to round
+"probably real" up to "proven" is strongest. The bar stays; the strategy
+around it changes:
+
+- **Grow deciding votes, not just votes.** All the test's information
+  lives in queries where systems disagree, so new queries should be HARD
+  ones: the kinds the champion gets wrong or barely right, which
+  mine-confusers and typed genq can target deliberately. Enriching for
+  hard queries changes what the benchmark measures, which is fine done in
+  the open: new dataset_sha, one-time re-baseline, never a silent edit.
+- **A sharper test, pre-declared.** The sign test discards magnitudes by
+  design; a paired permutation test over per-query deltas (standard in IR)
+  extracts more evidence from the same movers. Legitimate only if declared
+  as the round's test BEFORE the shot: switching tests after the current
+  one says no is p-hacking with better vocabulary.
+- **Know the true ceiling, and when to stop.** Perfect scores are not
+  reachable: the audit's ~43 defensible-miss labels put the effective
+  ceiling well below 1.0. Near it, the campaign's ending question is
+  allowed to change from "can we prove +0.02?" to "is +0.02 worth
+  anything?" Practical significance, not statistical significance, is what
+  legitimately ends a tuning campaign.
+
+The encouraging inversion: a fixed evidence bar plus shrinking headroom is
+not the eval failing; it is the eval reporting which phase the project is
+in. Early on, effects were huge and 300 queries was plenty. The instrument
+that certified five-point gains cheaply now needs more, harder, or
+better-tested queries to certify two-point ones, and all three upgrades
+cost less than the GPU-hours already spent chasing the effect they would
+measure.
+
 ## Refreshing the pool: growth without handcrafting
 
 Selection pressure only wears out what it touches: the QUERIES. And growing
