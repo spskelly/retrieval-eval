@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import time
 import tomllib
 from datetime import date
 from pathlib import Path
@@ -140,6 +141,17 @@ def _cmd_embed(args) -> int:
     return 0
 
 
+def format_progress(done: int, total: int, elapsed: float) -> str:
+    rate = done / elapsed if elapsed > 0 else 0.0
+    if rate > 0:
+        secs = (total - done) / rate
+        eta = (f"{int(secs // 3600)}h {int(secs % 3600 // 60):02d}m"
+               if secs >= 3600 else f"{int(secs // 60)}m {int(secs % 60):02d}s")
+    else:
+        eta = "?"
+    return f"{done}/{total} pairs | {rate:.1f} pairs/s | eta {eta}"
+
+
 def _cmd_rerank_score(args) -> int:
     if args.retriever in ("dense", "hybrid") and not args.embeddings:
         print(f"error: --retriever {args.retriever} requires "
@@ -172,14 +184,30 @@ def _cmd_rerank_score(args) -> int:
     # next invocation resumes from the saved cache via the incremental path
     chunk = max(args.checkpoint_every, args.batch_size)
     done = 0
+    t0 = time.monotonic()  # after model load, so the rate is scoring-only
+    calls = 0
+
+    def heartbeat(chunk_done: int, _chunk_total: int, offset: int) -> None:
+        # every 10th batch, so long checkpoints don't read as a hung run.
+        # chunk_done counts newly scored pairs; offset approximates the
+        # global position (exact on fresh runs, close enough on resume).
+        nonlocal calls
+        calls += 1
+        if calls % 10 == 0:
+            print(f"  [{time.strftime('%H:%M:%S')}] "
+                  f"{format_progress(offset + chunk_done, len(pairs), time.monotonic() - t0)}",
+                  flush=True)
+
     for start in range(0, len(pairs), chunk):
         cache = build_rerank_cache(
             pairs[start:start + chunk], score_fn,
             model=args.model, revision=args.revision,
-            batch_size=args.batch_size, existing=cache)
+            batch_size=args.batch_size, existing=cache,
+            progress=lambda d, t, _o=start: heartbeat(d, t, _o))
         save_rerank_cache(cache, out_prefix, manifest())
         done = min(start + chunk, len(pairs))
-        print(f"scored {done}/{len(pairs)} pairs "
+        print(f"[{time.strftime('%H:%M:%S')}] scored "
+              f"{format_progress(done, len(pairs), time.monotonic() - t0)} "
               f"({len(cache.scores)} in cache, checkpoint saved)", flush=True)
     print(f"wrote {args.out}.json ({len(cache.scores)} pair scores)", flush=True)
     return 0

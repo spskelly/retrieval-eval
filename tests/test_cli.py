@@ -143,3 +143,18 @@ def test_compare_warns_on_duplicate_fingerprints(tmp_path, capsys):
                  "--out", str(tmp_path / "compare.html")])
     assert code == 0
     assert "fingerprint" in capsys.readouterr().out
+
+
+def test_format_progress_rate_and_eta():
+    from evalharness.cli import format_progress
+    assert format_progress(1000, 5000, 100.0) == "1000/5000 pairs | 10.0 pairs/s | eta 6m 40s"
+
+
+def test_format_progress_hours_eta():
+    from evalharness.cli import format_progress
+    assert format_progress(100, 36100, 10.0).endswith("eta 1h 00m")
+
+
+def test_format_progress_no_rate_yet():
+    from evalharness.cli import format_progress
+    assert format_progress(0, 10, 0.0) == "0/10 pairs | 0.0 pairs/s | eta ?"
