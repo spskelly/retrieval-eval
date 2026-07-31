@@ -120,12 +120,16 @@ SciFact abstracts are already chunk-sized, so chunking strategy is out of
 scope here by construction, not by oversight; measuring it would need a
 long-document corpus.
 
-**In progress, the large-reranker round (2026-07-30):** Qwen3-Reranker-4B's
-dev sweep beat the champion in all 12 top_n x alpha configs (best +0.0368,
-153/79, p<1e-4), the first all-significant sweep of the campaign; the 8B
-cache is scoring. Dev numbers only; nothing promoted yet.
-<!-- PLACEHOLDER: 8B dev sweep results -->
-<!-- PLACEHOLDER: declared candidate + holdout verdict + updated standings -->
+**The large-reranker round (2026-07-30/31), the 3090 round:** Qwen3-4B and
+8B caches scored locally and committed; both dev sweeps beat the champion in
+all 12 top_n x alpha configs (first all-significant sweeps of the campaign),
+with a clean scale gradient (8B +0.0460 > 4B +0.0368 > 0.6B +0.0233 best
+cells) and the blend becoming unnecessary at 8B (pure replacement wins). The
+declared candidate (8B, top-50, a=1.0) went **+0.0278 on holdout, W/L 68/49,
+p=0.096: NOT promoted** - direction held, power fell short, the campaign's
+fifth catch. dense-3large@3072 remains champion, and the finding is that the
+eval's statistical power, not reranker quality, is now the binding
+constraint: growing the holdout via reviewed genq queries is the next lever.
 
 ## Docs
 

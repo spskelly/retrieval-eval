@@ -267,6 +267,61 @@ been consulted (still at six lifetime consultations). Next: score the 8B
 cache on the same pairs, sweep it identically, then declare ONE candidate
 across both models for the round's single holdout shot.
 
+## Qwen3-8B leg and round verdict (2026-07-31): NOT PROMOTED at p=0.096.
+## The strongest direction-held rejection yet; the eval's power is now the
+## binding constraint, not the retriever.
+
+`rerank-qwen3-8b` committed: same 55,250 pairs, scored overnight on the 3090
+at fp16 (~7.5 GPU-hours across three attempts; the first hit silent sysmem
+spill, the second a CUDA OOM that the new backoff caught in production,
+see docs/explainers/gpu-memory-explained.md).
+
+Dev sweep, same 12 configs, vs dense-3large@3072 at 0.7759 (740 queries),
+all twelve significant:
+
+| config | ndcg@10 | W/L | p |
+|---|---|---|---|
+| top10 a=0.3 | 0.7823 (+0.0063) | 66/16 | <0.0001 |
+| top10 a=0.5 | 0.7911 (+0.0152) | 87/36 | <0.0001 |
+| top10 a=0.7 | 0.8055 (+0.0296) | 131/66 | <0.0001 |
+| top10 a=1.0 | 0.8066 (+0.0307) | 131/77 | 0.0002 |
+| top20 a=0.3 | 0.7905 (+0.0146) | 89/20 | <0.0001 |
+| top20 a=0.5 | 0.8014 (+0.0255) | 111/40 | <0.0001 |
+| top20 a=0.7 | 0.8176 (+0.0417) | 152/68 | <0.0001 |
+| top20 a=1.0 | 0.8170 (+0.0411) | 150/83 | <0.0001 |
+| top50 a=0.3 | 0.7935 (+0.0175) | 94/23 | <0.0001 |
+| top50 a=0.5 | 0.8054 (+0.0295) | 119/44 | <0.0001 |
+| top50 a=0.7 | 0.8213 (+0.0454) | 157/68 | <0.0001 |
+| top50 a=1.0 | **0.8219 (+0.0460)** | 159/85 | <0.0001 |
+
+The model-scale gradient continued cleanly: 8B > 4B > 0.6B at every cell,
+and the blend's role kept shrinking with judge quality: at 8B, pure
+replacement (a=1.0) is the best cell; the base's veto no longer earns its
+seat. Gains still grow with depth.
+
+**Declared candidate** (pre-registered rule: best dev cell across both
+models by aggregate delta): rerank@Qwen3-8B, top-50, a=1.0.
+
+**Holdout shot** (369 queries, the campaign's 7th consultation, vs
+dense-3large@3072 at 0.7829): **+0.0278, W/L 68/49, p=0.096. NOT
+promoted.** The fifth inflation/power catch, and the most informative:
+dev-to-holdout shrinkage was the usual ~40%, the direction held with a 68/49
+split and a +2.8-point aggregate gap, but with 252 of 369 queries tied the
+sign test has 117 deciding votes, and 68/49 is not enough of them. For
+calibration: at this tie rate the holdout needs roughly a 72/45 split for
+p<0.05, i.e. an effect the size of the one dev claims, undiminished. A real
+effect of roughly this size likely exists (three consecutive rounds now
+point the same direction with growing margins); this holdout cannot certify
+it.
+
+Round verdict: **dense-3large@3072 remains champion.** The reranker
+conclusion sharpens: reranking a strong base is now clearly positive on dev
+at scale 4B+, but no configuration has survived the holdout, and the
+blocking factor has shifted from model quality to eval power. The next
+retrieval-quality dollar goes to genq query growth (a larger holdout), not
+to a larger reranker. That was the roadmap's alternative path all along;
+the 3090 round has now measured its way to it.
+
 ## What this sets up
 
 - Phase 2 structural levers (tokenizer stopwords+stemming branch,

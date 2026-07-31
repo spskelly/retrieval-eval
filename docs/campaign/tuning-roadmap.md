@@ -77,10 +77,17 @@ top_n x alpha configs positive AND significant, first time in the campaign;
 best top-50 a=0.7 +0.0368 (153/79, p<1e-4), 4x the margin that fell to the
 power floor last round. Holdout untouched. See findings doc.
 
-**Remaining:** Qwen3-8B leg (weights downloaded, scoring run pending), then
-ONE declared candidate across 4B/8B for the round's single holdout shot; genq
-typed-query growth to raise the holdout power floor; tokenizer stemming
-branch (optional); gated fusion (deferred, likely dead per revisit round);
+**Also done (2026-07-31): 8B leg + round verdict, NOT promoted.** All 12 dev
+configs significant, best +0.0460 (pure rerank top-50); declared candidate
+shrank to +0.0278 on holdout, p=0.096, fifth catch. 8B > 4B > 0.6B gradient
+clean; blend obsolete at 8B scale. Champion unchanged. Full story in the
+findings doc. Holdout consultations: 7.
+
+**Remaining (reordered by what the round proved):** genq typed-query growth
+is now THE priority: the holdout's power, not reranker quality, blocks
+promotion (a ~+0.03 real effect cannot clear 369 tie-heavy queries);
+tokenizer stemming branch (optional); gated fusion (deferred, likely dead
+per revisit round);
 `sweep` command (candidate follow-up): automated dev grid search plus a
 pre-registered selection rule applied mechanically, ending in exactly one
 holdout shot per invocation and a PROMOTED / NOT PROMOTED verdict - the
