@@ -224,7 +224,7 @@ cannot improve a strong base's ordering, but it fully repairs a cheap one.
 The desktop 3090 came online, unblocking the large-reranker legs the 0.6B
 blend trend justified. `rerank-qwen3-4b` committed: the same 55,250 pairs as
 the three bakeoff caches (dense-3large@3072 top-50 on golden-full), scored
-with `Qwen/Qwen3-Reranker-4B` at fp16, ~80 GPU-minutes. Machine change is
+with `Qwen/Qwen3-Reranker-4B` at fp16, ~2.5 GPU-hours. Machine change is
 covered by the determinism boundary (cache commits rounded scores), and the
 desktop reproduced the committed BM25 dev baseline byte-identically before
 any scoring (gate passed on regenerated data, same dataset_sha).
