@@ -207,3 +207,39 @@ def test_run_cli_with_rerank(tmp_path, monkeypatch):
     run = json.loads(run_out.read_text(encoding="utf-8"))
     assert run["retriever"] == "rerank@mini(bm25,top3)"
     assert run["n_queries"] > 0
+
+
+def test_score_with_backoff_halves_batch_on_oom_and_sticks():
+    from evalharness.rerank import _score_with_backoff
+    calls = []
+
+    def predict(pairs, batch_size):
+        calls.append(batch_size)
+        if batch_size > 8:
+            raise RuntimeError("CUDA out of memory. Tried to allocate ...")
+        return [0.5] * len(pairs)
+
+    state = {"batch_size": 32}
+    out = _score_with_backoff(predict, [("q", "d")] * 4, state)
+    assert out == [0.5] * 4
+    assert calls == [32, 16, 8]          # halved until it fits
+    assert state["batch_size"] == 8      # reduction sticks for later calls
+    _score_with_backoff(predict, [("q", "d")], state)
+    assert calls[-1] == 8                # no re-thrash on the next call
+
+
+def test_score_with_backoff_reraises_non_oom_and_at_floor():
+    from evalharness.rerank import _score_with_backoff
+    import pytest
+
+    def bad(pairs, batch_size):
+        raise RuntimeError("device-side assert triggered")
+
+    with pytest.raises(RuntimeError, match="assert"):
+        _score_with_backoff(bad, [("q", "d")], {"batch_size": 32})
+
+    def always_oom(pairs, batch_size):
+        raise RuntimeError("CUDA out of memory")
+
+    with pytest.raises(RuntimeError, match="out of memory"):
+        _score_with_backoff(always_oom, [("q", "d")], {"batch_size": 1})

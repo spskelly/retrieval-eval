@@ -85,6 +85,33 @@ def build_rerank_cache(pairs: list[tuple[str, str]],
     return RerankCache(model=model, revision=revision, scores=scores)
 
 
+def _score_with_backoff(predict: Callable[..., list],
+                        pairs: list[tuple[str, str]],
+                        state: dict,
+                        cleanup: Callable[[], None] | None = None) -> list[float]:
+    """call predict, halving state["batch_size"] on CUDA OOM until it fits.
+
+    the reduction sticks in state so later calls start at the size that
+    worked; cleanup (torch.cuda.empty_cache in production) runs between
+    retries to release the fragmented allocator pool. matched by message,
+    not torch type, so this stays testable without the [rerank] extra.
+    batch-size changes can wiggle float last bits; the cache's 6-decimal
+    rounding is the determinism boundary.
+    """
+    while True:
+        try:
+            return [float(s)
+                    for s in predict(pairs, batch_size=state["batch_size"])]
+        except RuntimeError as e:
+            if "out of memory" not in str(e).lower() or state["batch_size"] <= 1:
+                raise
+            state["batch_size"] //= 2
+            if cleanup is not None:
+                cleanup()
+            print(f"cuda oom: retrying at batch size {state['batch_size']}",
+                  flush=True)
+
+
 def crossencoder_score_fn(model: str, revision: str | None = None,
                           batch_size: int = 32, fp16: bool = False,
                           ) -> Callable[[list[tuple[str, str]]], list[float]]:
@@ -96,9 +123,15 @@ def crossencoder_score_fn(model: str, revision: str | None = None,
         import torch
         model_kwargs["torch_dtype"] = torch.float16
     ce = CrossEncoder(model, revision=revision, model_kwargs=model_kwargs)
+    state = {"batch_size": batch_size}
+
+    def _empty_cuda_cache() -> None:
+        import torch
+        torch.cuda.empty_cache()
 
     def score(pairs: list[tuple[str, str]]) -> list[float]:
-        return [float(s) for s in ce.predict(pairs, batch_size=batch_size)]
+        return _score_with_backoff(ce.predict, pairs, state,
+                                   cleanup=_empty_cuda_cache)
 
     return score
 
