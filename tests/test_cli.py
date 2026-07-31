@@ -171,3 +171,10 @@ def test_format_progress_resume_baseline_excluded_from_rate():
 def test_format_progress_resume_start_no_new_work_yet():
     from evalharness.cli import format_progress
     assert format_progress(2500, 5500, 0.5, baseline=2500).endswith("eta ?")
+
+
+def test_format_progress_negative_rate_clamped_during_cache_skip():
+    from evalharness.cli import format_progress
+    # resume: checkpoint line for a fully cached chunk reports done=2500
+    # while baseline=5000; rate must clamp to zero, not go negative
+    assert format_progress(2500, 5500, 0.01, baseline=5000) == "2500/5500 pairs | 0.0 pairs/s | eta ?"

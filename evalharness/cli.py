@@ -144,8 +144,9 @@ def _cmd_embed(args) -> int:
 def format_progress(done: int, total: int, elapsed: float,
                     baseline: int = 0) -> str:
     # baseline = pairs already cached when the run started; excluded from the
-    # rate so a resume shows the true scoring speed, not a cache-skip spike
-    rate = (done - baseline) / elapsed if elapsed > 0 else 0.0
+    # rate so a resume shows the true scoring speed, not a cache-skip spike.
+    # clamped at zero: while skipping cached chunks, done trails baseline
+    rate = max(0, done - baseline) / elapsed if elapsed > 0 else 0.0
     if rate > 0:
         secs = (total - done) / rate
         eta = (f"{int(secs // 3600)}h {int(secs % 3600 // 60):02d}m"
