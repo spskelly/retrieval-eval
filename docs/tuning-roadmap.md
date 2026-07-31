@@ -80,7 +80,12 @@ power floor last round. Holdout untouched. See findings doc.
 **Remaining:** Qwen3-8B leg (weights downloaded, scoring run pending), then
 ONE declared candidate across 4B/8B for the round's single holdout shot; genq
 typed-query growth to raise the holdout power floor; tokenizer stemming
-branch (optional); gated fusion (deferred, likely dead per revisit round).
+branch (optional); gated fusion (deferred, likely dead per revisit round);
+`sweep` command (candidate follow-up): automated dev grid search plus a
+pre-registered selection rule applied mechanically, ending in exactly one
+holdout shot per invocation and a PROMOTED / NOT PROMOTED verdict - the
+promotion discipline moves from willpower into code (see
+`docs/eval-corpus-philosophy.md`; do after the current round concludes).
 
 ## Warnings, all of them, up front
 
