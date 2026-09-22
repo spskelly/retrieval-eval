@@ -1,7 +1,7 @@
 # Where evalharness sits in the eval tool landscape
 
 Written 2026-07-31. Compares what this project currently is against the
-popular evaluation tools the handoff brief positioned it against (Ragas,
+popular evaluation tools it is most often measured against (Ragas,
 DeepEval, promptfoo, TruLens, Braintrust) plus the academic IR lineage the
 space rarely mentions. Product claims checked against mid-2026 public
 material; tool details drift, philosophies mostly do not.
