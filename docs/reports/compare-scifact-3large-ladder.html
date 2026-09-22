@@ -1,0 +1,13 @@
+<!doctype html><html><head><meta charset="utf-8"><title>retriever comparison</title><style>
+body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 70rem;
+       padding: 0 1rem; color: #1a1a1a; }
+table { border-collapse: collapse; margin: 1rem 0; width: 100%; }
+th, td { border: 1px solid #ccc; padding: 0.35rem 0.6rem; text-align: left;
+         font-variant-numeric: tabular-nums; }
+th { background: #f2f2f2; }
+.regression { background: #fde8e8; font-weight: 600; }
+.improvement { background: #e8f5e9; }
+.best { background: #e8f5e9; font-weight: 600; }
+caption { text-align: left; font-weight: 600; padding: 0.3rem 0; }
+.meta { color: #555; font-size: 0.9rem; }
+</style></head><body><h1>retriever comparison</h1><p class="meta">dataset: b8b9a6ac496b | queries: 300 | best value per row highlighted</p><table><caption>overall</caption><tr><th>metric</th><th>bm25</th><th>dense@256</th><th>dense@768</th><th>dense@1536</th><th>dense@3072</th></tr><tr><td>confusers_above_gold</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td></tr><tr><td>gold_rank</td><td>1.9080</td><td>1.8346</td><td class="best">1.7621</td><td>1.7778</td><td>1.7831</td></tr><tr><td>hit@1</td><td>0.5233</td><td>0.6167</td><td>0.6567</td><td>0.6567</td><td class="best">0.6667</td></tr><tr><td>hit@3</td><td>0.6933</td><td>0.7633</td><td>0.7967</td><td>0.8000</td><td class="best">0.8100</td></tr><tr><td>hit@5</td><td>0.7533</td><td>0.8167</td><td>0.8367</td><td>0.8467</td><td class="best">0.8500</td></tr><tr><td>mrr</td><td>0.6184</td><td>0.6997</td><td>0.7358</td><td>0.7371</td><td class="best">0.7450</td></tr><tr><td>ndcg@10</td><td>0.6523</td><td>0.7295</td><td>0.7663</td><td>0.7701</td><td class="best">0.7772</td></tr></table><h2>by query type</h2><table><caption>benchmark</caption><tr><th>metric</th><th>bm25</th><th>dense@256</th><th>dense@768</th><th>dense@1536</th><th>dense@3072</th></tr><tr><td>confusers_above_gold</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td></tr><tr><td>gold_rank</td><td>1.9080</td><td>1.8346</td><td class="best">1.7621</td><td>1.7778</td><td>1.7831</td></tr><tr><td>hit@1</td><td>0.5233</td><td>0.6167</td><td>0.6567</td><td>0.6567</td><td class="best">0.6667</td></tr><tr><td>hit@3</td><td>0.6933</td><td>0.7633</td><td>0.7967</td><td>0.8000</td><td class="best">0.8100</td></tr><tr><td>hit@5</td><td>0.7533</td><td>0.8167</td><td>0.8367</td><td>0.8467</td><td class="best">0.8500</td></tr><tr><td>mrr</td><td>0.6184</td><td>0.6997</td><td>0.7358</td><td>0.7371</td><td class="best">0.7450</td></tr><tr><td>ndcg@10</td><td>0.6523</td><td>0.7295</td><td>0.7663</td><td>0.7701</td><td class="best">0.7772</td></tr></table></body></html>

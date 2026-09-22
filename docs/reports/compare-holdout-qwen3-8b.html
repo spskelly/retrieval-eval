@@ -1,0 +1,13 @@
+<!doctype html><html><head><meta charset="utf-8"><title>retriever comparison</title><style>
+body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 70rem;
+       padding: 0 1rem; color: #1a1a1a; }
+table { border-collapse: collapse; margin: 1rem 0; width: 100%; }
+th, td { border: 1px solid #ccc; padding: 0.35rem 0.6rem; text-align: left;
+         font-variant-numeric: tabular-nums; }
+th { background: #f2f2f2; }
+.regression { background: #fde8e8; font-weight: 600; }
+.improvement { background: #e8f5e9; }
+.best { background: #e8f5e9; font-weight: 600; }
+caption { text-align: left; font-weight: 600; padding: 0.3rem 0; }
+.meta { color: #555; font-size: 0.9rem; }
+</style></head><body><h1>retriever comparison</h1><p class="meta">dataset: c96082d68be4 | queries: 369 | best value per row highlighted</p><table><caption>overall</caption><tr><th>metric</th><th>dense@3072</th><th>rerank@Qwen3-Reranker-8B(dense@3072,top50)</th></tr><tr><td>confusers_above_gold</td><td>-</td><td>-</td></tr><tr><td>gold_rank</td><td class="best">1.5982</td><td>1.6792</td></tr><tr><td>hit@1</td><td>0.6802</td><td class="best">0.6965</td></tr><tr><td>hit@3</td><td>0.8211</td><td class="best">0.8482</td></tr><tr><td>hit@5</td><td>0.8591</td><td class="best">0.8943</td></tr><tr><td>mrr</td><td>0.7590</td><td class="best">0.7814</td></tr><tr><td>ndcg@10</td><td>0.7829</td><td class="best">0.8107</td></tr></table><h2>by query type</h2><table><caption>benchmark</caption><tr><th>metric</th><th>dense@3072</th><th>rerank@Qwen3-Reranker-8B(dense@3072,top50)</th></tr><tr><td>confusers_above_gold</td><td>-</td><td>-</td></tr><tr><td>gold_rank</td><td class="best">1.5982</td><td>1.6792</td></tr><tr><td>hit@1</td><td>0.6802</td><td class="best">0.6965</td></tr><tr><td>hit@3</td><td>0.8211</td><td class="best">0.8482</td></tr><tr><td>hit@5</td><td>0.8591</td><td class="best">0.8943</td></tr><tr><td>mrr</td><td>0.7590</td><td class="best">0.7814</td></tr><tr><td>ndcg@10</td><td>0.7829</td><td class="best">0.8107</td></tr></table></body></html>

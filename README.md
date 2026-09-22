@@ -157,6 +157,30 @@ Campaign records: `docs/campaign/tuning-story.md` (the narrative, start here),
 `docs/reranker-design.md` (implementation decisions),
 `docs/campaign/audit-findings.md` (why the LLM audit flags but never edits).
 
+## Reports
+
+Rendered HTML output from the harness, committed so the results can be read
+without cloning or running anything (GitHub shows these as source; open the
+raw file in a browser or use the portfolio links below):
+
+- `docs/reports/compare-scifact-small-ladder.html` - bm25, dense small@256/768/1536,
+  hybrid on the SciFact test-300 split
+- `docs/reports/compare-scifact-3large-ladder.html` - bm25 and the 3-large
+  Matryoshka ladder @256/768/1536/3072 (the champion family)
+- `docs/reports/compare-holdout-qwen3-8b.html` - the declared Qwen3-8B reranker
+  candidate against the champion on the 369-query holdout: +0.0278 nDCG@10,
+  p=0.096, not promoted
+- `docs/reports/report-holdout-qwen3-8b.html` - the same holdout run as a full
+  per-query report with baseline deltas
+- `docs/campaign/tuning-report.html` - the original two-day campaign summary
+
+Run labels carry the retriever and width but not the embedding model, so the
+small and 3-large ladders are rendered as separate comparisons rather than one
+table with duplicate column names.
+
+Rendered copies are served from the portfolio page:
+https://shawnskelly.com/projects/evalharness
+
 ## Validity
 
 On BEIR SciFact, the bundled BM25 retriever scores nDCG@10 = 0.652 against
@@ -202,3 +226,7 @@ source, and LLM-generated candidates require human review before admission.
 
 The audit writes a separate audit.json and cannot touch scores: pull the LLM
 out entirely and every number this tool produces is unchanged.
+
+## License
+
+MIT. See `LICENSE`.
