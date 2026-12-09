@@ -36,7 +36,8 @@ underperforms BM25 on scientific domains."
 Here dense@1536 scores 0.730 against BM25's 0.652, an 8-point margin. Per
 query, dense wins 92, loses 47, and ties 161. A sign test on the 139 non-tied
 queries puts the probability of a coin flip producing a split that lopsided at
-about 1 in 12,000, so the margin is not noise. (The sign test is the simplest
+about 1 in 5,900 (exact two-sided p = 0.00017; an earlier version of this doc
+said 1 in 12,000, corrected 2026-12-09), so the margin is not noise. (The sign test is the simplest
 honest check here: ignore the sizes of the differences, just count who wins
 each query, and ask how likely that win count would be if the two retrievers
 were actually equal. It throws away information, which makes it conservative;

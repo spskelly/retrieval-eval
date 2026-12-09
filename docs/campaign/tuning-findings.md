@@ -322,6 +322,54 @@ retrieval-quality dollar goes to genq query growth (a larger holdout), not
 to a larger reranker. That was the roadmap's alternative path all along;
 the 3090 round has now measured its way to it.
 
+## Holdout overlap audit (2026-12-09): both promoted results hold without the overlap.
+
+A review for the write-up found a leak the campaign never recorded. The
+3-large dimension ladder (Phase 3) was read on test-300, and when the query
+set grew to 1,109 those 300 queries were merged and re-split, so **107 of the
+369 holdout queries are test-300 queries**. The ladder is what pointed at 3072
+(and at 256 as the small-width tie), so the champion's holdout confirmation and
+the cheap-index stack's comparator both rested partly on queries that had
+already informed the choice.
+
+Rescore: every holdout run was regenerated from the committed caches (no
+model, no network), each reproduced its published line above exactly, and
+each comparison was then re-tested on the 262 holdout queries outside
+test-300. Same metric (nDCG@10), same two-sided exact sign test.
+
+| comparison | full holdout (369) | without overlap (262) |
+|---|---|---|
+| 3large@3072 vs small@1536 (promoted) | +0.0501, 84/38, p=3.8e-5 | +0.0433, 54/31, p=0.017 |
+| @256 + 0.6B blend vs bare @256 (confirmed) | +0.0392, 77/35, p=9.0e-5 | +0.0464, 56/18, p=1.1e-5 |
+| @256 + 0.6B blend vs 3large@3072 (parity) | -0.0048, 48/55, p=0.55 | +0.0041, 36/34, p=0.91 |
+| bare @256 vs 3large@3072 | -0.0440, 24/78, p=7.7e-8 | -0.0423, 15/55, p=1.6e-6 |
+| 0.6B blend @3072 vs 3large@3072 (rejected) | +0.0086, 54/48, p=0.62 | +0.0154, 40/31, p=0.34 |
+| Qwen3-8B top50 a=1.0 vs 3large@3072 (rejected) | +0.0278, 68/49, p=0.096 | +0.0317, 46/34, p=0.22 |
+| Qwen3-0.6B pure top10 vs 3large@3072 (rejected) | -0.0037, 44/59, p=0.17 | +0.0013, 33/38, p=0.64 |
+
+Reading it:
+- **The champion still clears p<0.05 without the overlap, but by much less**
+  (p=0.017 on 85 deciding votes, against p=3.8e-5 on 122). The promotion
+  stands; the margin of evidence was partly borrowed from the ladder's own
+  queries.
+- **The cheap-index lift gets stronger** without the overlap, and parity with
+  the champion moves from a small negative to a small positive gap. Both
+  readings of "parity" (no detectable difference) are unchanged.
+- **No rejection flips.** Every rejected candidate stays above p=0.2.
+- This is a post-hoc subset check, not a fresh holdout: the 262 queries were
+  still consulted in all seven holdout shots. It removes one specific leak; it
+  does not restore the holdout's independence.
+
+Re-run (seconds per run on the desktop, CPU only, from committed caches):
+
+    for each config: evalharness run --corpus data/scifact/corpus.jsonl \
+        --dataset data/scifact/golden-holdout.jsonl --retriever dense \
+        --embeddings data/scifact/embeddings-3large [--dim 256] \
+        [--rerank data/scifact/rerank-qwen3-0.6b --rerank-top-n 20 --rerank-alpha 0.7] \
+        --out runs/holdout_<name>.json
+    python scripts/overlap_signtest.py --exclude data/scifact/golden.jsonl \
+        runs/holdout_<baseline>.json runs/holdout_<candidate>.json
+
 ## What this sets up
 
 - Phase 2 structural levers (tokenizer stopwords+stemming branch,

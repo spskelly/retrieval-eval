@@ -92,8 +92,12 @@ blend, so no two configurations are ever silently conflated.
 
 Full numbers, win/loss counts, and sign tests live in
 `docs/campaign/comparison-findings.md` and `docs/campaign/tuning-findings.md`; every result
-below was tuned on a dev split and the promoted ones confirmed once on a
-held-out split.
+below was tuned on a dev split, and each promoted one was confirmed by a
+single pre-declared shot on a held-out split. Across the whole campaign the
+369-query holdout was consulted 7 times, each recorded in the findings. The
+3072-width choice was read on test-300, and 107 of those queries sit in the
+holdout; rescored on the 262 holdout queries outside test-300, both promoted
+results still hold (tuning-findings.md, "Holdout overlap audit").
 
 | retriever | ndcg@10 |
 |---|---|
