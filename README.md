@@ -1,4 +1,4 @@
-# evalharness
+# retrieval-eval
 
 A retrieval evaluation harness built the way a test-framework engineer would
 build it: deterministic, reproducible, CI-gated, with the LLM strictly as an
@@ -26,10 +26,15 @@ This project inverts that:
 
 ## Quickstart
 
+    git clone https://github.com/spskelly/retrieval-eval.git
+    cd retrieval-eval
     pip install -e .
     evalharness fetch-scifact --out data/scifact
     evalharness run --corpus data/scifact/corpus.jsonl --dataset data/scifact/golden.jsonl --out runs/scifact_bm25.json
     evalharness report runs/scifact_bm25.json --out report.html
+
+The repository is `retrieval-eval`; the Python package, import name and CLI
+command are `evalharness` (`import evalharness`, `evalharness run ...`).
 
 Gate a new run against a committed baseline:
 
