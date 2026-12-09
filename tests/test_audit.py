@@ -1,10 +1,10 @@
 import json
 from pathlib import Path
 
-from evalharness.audit import audit_run, find_suspects
-from evalharness.dataset import load_corpus, load_golden_set
-from evalharness.retriever import BM25Retriever
-from evalharness.runner import run_eval
+from retrieval_eval.audit import audit_run, find_suspects
+from retrieval_eval.dataset import load_corpus, load_golden_set
+from retrieval_eval.retriever import BM25Retriever
+from retrieval_eval.runner import run_eval
 
 FIXTURES = Path(__file__).parent / "fixtures"
 

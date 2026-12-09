@@ -8,23 +8,23 @@ import tomllib
 from datetime import date
 from pathlib import Path
 
-from evalharness.audit import audit_run, find_suspects
-from evalharness.beir import SCIFACT_URL, convert_beir, fetch
-from evalharness.dataset import (dataset_sha, load_corpus, load_golden_set,
+from retrieval_eval.audit import audit_run, find_suspects
+from retrieval_eval.beir import SCIFACT_URL, convert_beir, fetch
+from retrieval_eval.dataset import (dataset_sha, load_corpus, load_golden_set,
                                  save_corpus, save_golden_set)
-from evalharness.dense import DenseRetriever, load_cache, save_cache
-from evalharness.rerank import (RerankedRetriever, build_rerank_cache,
+from retrieval_eval.dense import DenseRetriever, load_cache, save_cache
+from retrieval_eval.rerank import (RerankedRetriever, build_rerank_cache,
                                 crossencoder_score_fn, load_rerank_cache,
                                 pair_key, save_rerank_cache)
-from evalharness.embed import build_cache, openai_embed_fn
-from evalharness.genq import generate_questions
-from evalharness.llm import anthropic_complete
-from evalharness.mining import mine_confusers
-from evalharness.report import render_comparison, render_report
-from evalharness.retriever import BM25Retriever, HybridRetriever
-from evalharness.review import label_candidates, review_candidates
-from evalharness.runner import run_eval
-from evalharness.snapshot import check_gates, diff_runs
+from retrieval_eval.embed import build_cache, openai_embed_fn
+from retrieval_eval.genq import generate_questions
+from retrieval_eval.llm import anthropic_complete
+from retrieval_eval.mining import mine_confusers
+from retrieval_eval.report import render_comparison, render_report
+from retrieval_eval.retriever import BM25Retriever, HybridRetriever
+from retrieval_eval.review import label_candidates, review_candidates
+from retrieval_eval.runner import run_eval
+from retrieval_eval.snapshot import check_gates, diff_runs
 
 
 def _load_json(path: str) -> dict:
@@ -45,7 +45,7 @@ def _build_retriever(args, corpus):
 def _cmd_run(args) -> int:
     if args.retriever in ("dense", "hybrid") and not args.embeddings:
         print(f"error: --retriever {args.retriever} requires "
-              "--embeddings <cache prefix> (run `evalharness embed` to build one)")
+              "--embeddings <cache prefix> (run `retrieval-eval embed` to build one)")
         return 2
     corpus = load_corpus(Path(args.corpus))
     examples = load_golden_set(Path(args.dataset))
@@ -280,7 +280,7 @@ def _cmd_genq(args) -> int:
     Path(args.out).write_text(json.dumps(candidates, indent=2, sort_keys=True),
                               encoding="utf-8")
     print(f"wrote {len(candidates)} question candidates to {args.out}")
-    print("run `evalharness review` to approve them into the golden set")
+    print("run `retrieval-eval review` to approve them into the golden set")
     return 0
 
 
@@ -304,7 +304,7 @@ def _cmd_audit(args) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="evalharness",
+        prog="retrieval-eval",
         description="deterministic retrieval evaluation harness. evals as regression tests, not vibes.")
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -340,7 +340,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("gate", help="fail (exit 1) if the run regresses past thresholds")
     p.add_argument("baseline")
     p.add_argument("run")
-    p.add_argument("--config", default="evalharness.toml")
+    p.add_argument("--config", default="retrieval-eval.toml")
     p.set_defaults(fn=_cmd_gate)
 
     p = sub.add_parser("fetch-scifact", help="download scifact and convert to harness formats")

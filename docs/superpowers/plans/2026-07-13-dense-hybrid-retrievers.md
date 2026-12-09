@@ -4,7 +4,7 @@
 
 **Goal:** Add `DenseRetriever` (cosine over precomputed embeddings, dimension-reducible) and `HybridRetriever` (RRF fusion), plus `embed` and `compare` CLI subcommands, per the approved spec `docs/superpowers/specs/2026-07-13-dense-hybrid-retrievers-design.md`.
 
-**Architecture:** Embedding is split into two lifecycles: `embed` (one-time, OpenAI, output committed to git) and eval-time (numpy arithmetic over the committed cache, fully deterministic). New module `evalharness/dense.py` holds the cache format and `DenseRetriever`; `HybridRetriever` goes in the existing `evalharness/retriever.py` (no new deps there); `evalharness/embed.py` holds cache building and the lazy OpenAI import; `render_comparison` extends `evalharness/report.py`.
+**Architecture:** Embedding is split into two lifecycles: `embed` (one-time, OpenAI, output committed to git) and eval-time (numpy arithmetic over the committed cache, fully deterministic). New module `retrieval_eval/dense.py` holds the cache format and `DenseRetriever`; `HybridRetriever` goes in the existing `retrieval_eval/retriever.py` (no new deps there); `retrieval_eval/embed.py` holds cache building and the lazy OpenAI import; `render_comparison` extends `retrieval_eval/report.py`.
 
 **Tech Stack:** Python 3.11+, numpy (promoted to core dep), openai behind a new `[dense]` extra, pytest. No torch, no ANN index.
 
@@ -23,10 +23,10 @@
 
 ---
 
-### Task 1: Embedding cache format (`evalharness/dense.py`)
+### Task 1: Embedding cache format (`retrieval_eval/dense.py`)
 
 **Files:**
-- Create: `evalharness/dense.py`
+- Create: `retrieval_eval/dense.py`
 - Modify: `pyproject.toml` (add numpy core dep + `[dense]` extra)
 - Test: `tests/test_dense.py`
 
@@ -59,7 +59,7 @@ import json
 
 import numpy as np
 
-from evalharness.dense import EmbeddingCache, load_cache, save_cache, text_sha
+from retrieval_eval.dense import EmbeddingCache, load_cache, save_cache, text_sha
 
 
 def make_cache(pairs, model="fake-model"):
@@ -105,11 +105,11 @@ def test_content_hash_tracks_content():
 - [ ] **Step 3: Run tests to verify they fail**
 
 Run: `.venv/Scripts/python.exe -m pytest tests/test_dense.py -v`
-Expected: FAIL with `ModuleNotFoundError: No module named 'evalharness.dense'`
+Expected: FAIL with `ModuleNotFoundError: No module named 'retrieval_eval.dense'`
 
 - [ ] **Step 4: Write the implementation**
 
-Create `evalharness/dense.py`:
+Create `retrieval_eval/dense.py`:
 
 ```python
 """dense retrieval over precomputed embeddings, plus the cache file format.
@@ -186,7 +186,7 @@ Expected: all pass
 - [ ] **Step 7: Commit**
 
 ```bash
-git add pyproject.toml evalharness/dense.py tests/test_dense.py
+git add pyproject.toml retrieval_eval/dense.py tests/test_dense.py
 git commit -m "feat: embedding cache format (npy + json sidecar + manifest)"
 ```
 
@@ -195,7 +195,7 @@ git commit -m "feat: embedding cache format (npy + json sidecar + manifest)"
 ### Task 2: `DenseRetriever`
 
 **Files:**
-- Modify: `evalharness/dense.py` (append)
+- Modify: `retrieval_eval/dense.py` (append)
 - Test: `tests/test_dense.py` (append)
 
 **Interfaces:**
@@ -209,7 +209,7 @@ Append to `tests/test_dense.py`:
 ```python
 import pytest
 
-from evalharness.dense import DenseRetriever
+from retrieval_eval.dense import DenseRetriever
 
 # 4-dim toy space. axis 0 = "moon" direction, axis 1 = "sun", axis 2 = "octopus".
 CORPUS = {
@@ -313,7 +313,7 @@ Expected: new tests FAIL with `ImportError: cannot import name 'DenseRetriever'`
 
 - [ ] **Step 3: Write the implementation**
 
-Append to `evalharness/dense.py` (add `from typing import Callable` to the imports):
+Append to `retrieval_eval/dense.py` (add `from typing import Callable` to the imports):
 
 ```python
 class DenseRetriever:
@@ -343,7 +343,7 @@ class DenseRetriever:
                 raise KeyError(
                     f"no cached embedding for text {text[:80]!r} "
                     f"(sha {key[:12]}) and no embed_fn given; "
-                    "run `evalharness embed` to build the cache")
+                    "run `retrieval-eval embed` to build the cache")
             vec = np.asarray(self._embed_fn(text), dtype=np.float32)
             vec = vec / np.linalg.norm(vec)
             self._cache.hashes[key] = len(self._cache.matrix)
@@ -376,7 +376,7 @@ Expected: all PASS
 - [ ] **Step 5: Commit**
 
 ```bash
-git add evalharness/dense.py tests/test_dense.py
+git add retrieval_eval/dense.py tests/test_dense.py
 git commit -m "feat: dense retriever with matryoshka dim reduction and score rounding"
 ```
 
@@ -385,7 +385,7 @@ git commit -m "feat: dense retriever with matryoshka dim reduction and score rou
 ### Task 3: `HybridRetriever`
 
 **Files:**
-- Modify: `evalharness/retriever.py` (append; no new imports needed — hashlib and json are already imported)
+- Modify: `retrieval_eval/retriever.py` (append; no new imports needed — hashlib and json are already imported)
 - Test: `tests/test_retriever.py` (append)
 
 **Interfaces:**
@@ -397,7 +397,7 @@ git commit -m "feat: dense retriever with matryoshka dim reduction and score rou
 Append to `tests/test_retriever.py`:
 
 ```python
-from evalharness.retriever import HybridRetriever
+from retrieval_eval.retriever import HybridRetriever
 
 
 class StubRetriever:
@@ -446,7 +446,7 @@ Expected: new tests FAIL with `ImportError: cannot import name 'HybridRetriever'
 
 - [ ] **Step 3: Write the implementation**
 
-Append to `evalharness/retriever.py`:
+Append to `retrieval_eval/retriever.py`:
 
 ```python
 class HybridRetriever:
@@ -485,7 +485,7 @@ Expected: all PASS
 - [ ] **Step 5: Commit**
 
 ```bash
-git add evalharness/retriever.py tests/test_retriever.py
+git add retrieval_eval/retriever.py tests/test_retriever.py
 git commit -m "feat: hybrid retriever (reciprocal rank fusion of bm25 + dense)"
 ```
 
@@ -494,13 +494,13 @@ git commit -m "feat: hybrid retriever (reciprocal rank fusion of bm25 + dense)"
 ### Task 4: `build_cache` + `embed` CLI subcommand
 
 **Files:**
-- Create: `evalharness/embed.py`
-- Modify: `evalharness/cli.py`
+- Create: `retrieval_eval/embed.py`
+- Modify: `retrieval_eval/cli.py`
 - Test: `tests/test_embed.py`
 
 **Interfaces:**
-- Consumes: `EmbeddingCache`, `save_cache`, `text_sha` from Task 1; `load_corpus`, `load_golden_set`, `dataset_sha` from `evalharness/dataset.py`.
-- Produces: `build_cache(texts: list[str], embed_fn: Callable[[list[str]], list[list[float]]], model: str, batch_size: int = 100, progress: Callable[[int, int], None] | None = None) -> EmbeddingCache` (note: batch embed_fn here, single-text embed_fn on DenseRetriever — different lifecycles); `openai_embed_fn(model: str)` factory with the lazy openai import. CLI: `evalharness embed --corpus C --queries GOLDEN --out PREFIX [--model text-embedding-3-small] [--batch-size 100]`.
+- Consumes: `EmbeddingCache`, `save_cache`, `text_sha` from Task 1; `load_corpus`, `load_golden_set`, `dataset_sha` from `retrieval_eval/dataset.py`.
+- Produces: `build_cache(texts: list[str], embed_fn: Callable[[list[str]], list[list[float]]], model: str, batch_size: int = 100, progress: Callable[[int, int], None] | None = None) -> EmbeddingCache` (note: batch embed_fn here, single-text embed_fn on DenseRetriever — different lifecycles); `openai_embed_fn(model: str)` factory with the lazy openai import. CLI: `retrieval-eval embed --corpus C --queries GOLDEN --out PREFIX [--model text-embedding-3-small] [--batch-size 100]`.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -512,8 +512,8 @@ from pathlib import Path
 
 import numpy as np
 
-from evalharness.dense import load_cache, text_sha
-from evalharness.embed import build_cache
+from retrieval_eval.dense import load_cache, text_sha
+from retrieval_eval.embed import build_cache
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -555,7 +555,7 @@ def test_build_cache_batches_and_reports_progress():
 
 
 def test_embed_cli_writes_all_three_files(tmp_path, monkeypatch):
-    import evalharness.cli as cli
+    import retrieval_eval.cli as cli
     monkeypatch.setattr(cli, "openai_embed_fn", lambda model: fake_embed)
     out = tmp_path / "emb"
     code = cli.main(["embed",
@@ -570,7 +570,7 @@ def test_embed_cli_writes_all_three_files(tmp_path, monkeypatch):
     assert manifest["n_docs"] > 0 and manifest["n_queries"] > 0
     assert "embedded_on" in manifest and "dataset_sha" in manifest
     # every corpus doc and every query is resolvable in the cache
-    from evalharness.dataset import load_corpus, load_golden_set
+    from retrieval_eval.dataset import load_corpus, load_golden_set
     for text in load_corpus(FIXTURES / "mini_corpus.jsonl").values():
         assert text_sha(text) in cache.hashes
     for ex in load_golden_set(FIXTURES / "mini_golden.jsonl"):
@@ -580,9 +580,9 @@ def test_embed_cli_writes_all_three_files(tmp_path, monkeypatch):
 - [ ] **Step 2: Run tests to verify they fail**
 
 Run: `.venv/Scripts/python.exe -m pytest tests/test_embed.py -v`
-Expected: FAIL with `ModuleNotFoundError: No module named 'evalharness.embed'`
+Expected: FAIL with `ModuleNotFoundError: No module named 'retrieval_eval.embed'`
 
-- [ ] **Step 3: Write `evalharness/embed.py`**
+- [ ] **Step 3: Write `retrieval_eval/embed.py`**
 
 ```python
 """one-time embedding step: text -> committed cache. the only openai consumer.
@@ -596,7 +596,7 @@ from typing import Callable
 
 import numpy as np
 
-from evalharness.dense import EmbeddingCache, text_sha
+from retrieval_eval.dense import EmbeddingCache, text_sha
 
 
 def build_cache(texts: list[str],
@@ -637,12 +637,12 @@ def openai_embed_fn(model: str) -> Callable[[list[str]], list[list[float]]]:
 
 - [ ] **Step 4: Wire the CLI**
 
-In `evalharness/cli.py` add imports:
+In `retrieval_eval/cli.py` add imports:
 
 ```python
-from evalharness.dataset import dataset_sha  # extend the existing dataset import line
-from evalharness.dense import save_cache
-from evalharness.embed import build_cache, openai_embed_fn
+from retrieval_eval.dataset import dataset_sha  # extend the existing dataset import line
+from retrieval_eval.dense import save_cache
+from retrieval_eval.embed import build_cache, openai_embed_fn
 ```
 
 Add the command function (near `_cmd_fetch_scifact`):
@@ -690,7 +690,7 @@ Expected: 3 PASS
 - [ ] **Step 6: Commit**
 
 ```bash
-git add evalharness/embed.py evalharness/cli.py tests/test_embed.py
+git add retrieval_eval/embed.py retrieval_eval/cli.py tests/test_embed.py
 git commit -m "feat: embed subcommand builds the committed embedding cache"
 ```
 
@@ -699,7 +699,7 @@ git commit -m "feat: embed subcommand builds the committed embedding cache"
 ### Task 5: `run --retriever/--embeddings/--dim` + mini fixture
 
 **Files:**
-- Modify: `evalharness/cli.py` (`_cmd_run` + `run` parser)
+- Modify: `retrieval_eval/cli.py` (`_cmd_run` + `run` parser)
 - Create: `tests/fixtures/make_mini_embeddings.py`, plus generated `tests/fixtures/mini_embeddings.npy`, `.json`, `.manifest.json` (committed)
 - Test: `tests/test_cli.py` (append)
 
@@ -760,9 +760,9 @@ import hashlib
 import re
 from pathlib import Path
 
-from evalharness.dataset import dataset_sha, load_corpus, load_golden_set
-from evalharness.dense import save_cache
-from evalharness.embed import build_cache
+from retrieval_eval.dataset import dataset_sha, load_corpus, load_golden_set
+from retrieval_eval.dense import save_cache
+from retrieval_eval.embed import build_cache
 
 DIM = 32
 FIXTURES = Path(__file__).parent
@@ -802,13 +802,13 @@ if __name__ == "__main__":
 Run: `.venv/Scripts/python.exe tests/fixtures/make_mini_embeddings.py`
 Expected: `wrote ...mini_embeddings.* ((N, 32))` and three new files in `tests/fixtures/`.
 
-- [ ] **Step 4: Rewrite `_cmd_run` and its parser in `evalharness/cli.py`**
+- [ ] **Step 4: Rewrite `_cmd_run` and its parser in `retrieval_eval/cli.py`**
 
 Add imports:
 
 ```python
-from evalharness.dense import DenseRetriever, load_cache, save_cache
-from evalharness.retriever import BM25Retriever, HybridRetriever
+from retrieval_eval.dense import DenseRetriever, load_cache, save_cache
+from retrieval_eval.retriever import BM25Retriever, HybridRetriever
 ```
 
 Replace `_cmd_run`:
@@ -817,7 +817,7 @@ Replace `_cmd_run`:
 def _cmd_run(args) -> int:
     if args.retriever in ("dense", "hybrid") and not args.embeddings:
         print(f"error: --retriever {args.retriever} requires "
-              "--embeddings <cache prefix> (run `evalharness embed` to build one)")
+              "--embeddings <cache prefix> (run `retrieval-eval embed` to build one)")
         return 2
     corpus = load_corpus(Path(args.corpus))
     examples = load_golden_set(Path(args.dataset))
@@ -858,7 +858,7 @@ Expected: all pass
 - [ ] **Step 7: Commit**
 
 ```bash
-git add evalharness/cli.py tests/test_cli.py tests/fixtures/make_mini_embeddings.py tests/fixtures/mini_embeddings.npy tests/fixtures/mini_embeddings.json tests/fixtures/mini_embeddings.manifest.json
+git add retrieval_eval/cli.py tests/test_cli.py tests/fixtures/make_mini_embeddings.py tests/fixtures/mini_embeddings.npy tests/fixtures/mini_embeddings.json tests/fixtures/mini_embeddings.manifest.json
 git commit -m "feat: run --retriever dense|hybrid with committed mini fixture"
 ```
 
@@ -867,19 +867,19 @@ git commit -m "feat: run --retriever dense|hybrid with committed mini fixture"
 ### Task 6: `render_comparison` + `compare` CLI subcommand
 
 **Files:**
-- Modify: `evalharness/report.py`, `evalharness/cli.py`
+- Modify: `retrieval_eval/report.py`, `retrieval_eval/cli.py`
 - Test: `tests/test_report.py` (append), `tests/test_cli.py` (append)
 
 **Interfaces:**
 - Consumes: run dicts as produced by `run_eval` (`retriever`, `fingerprint`, `dataset_sha`, `n_queries`, `aggregates`, `by_query_type`).
-- Produces: `render_comparison(runs: list[dict]) -> str` in `report.py`; CLI `evalharness compare RUN [RUN ...] --out compare.html` (exit 1 on mismatched `dataset_sha`, warning on duplicate fingerprints).
+- Produces: `render_comparison(runs: list[dict]) -> str` in `report.py`; CLI `retrieval-eval compare RUN [RUN ...] --out compare.html` (exit 1 on mismatched `dataset_sha`, warning on duplicate fingerprints).
 
 - [ ] **Step 1: Write the failing tests**
 
 Append to `tests/test_report.py`:
 
 ```python
-from evalharness.report import render_comparison
+from retrieval_eval.report import render_comparison
 
 
 def _fake_run(retriever, fingerprint, hit3, gold_rank):
@@ -952,7 +952,7 @@ def test_compare_warns_on_duplicate_fingerprints(tmp_path, capsys):
 Run: `.venv/Scripts/python.exe -m pytest tests/test_report.py tests/test_cli.py -v`
 Expected: new tests FAIL (`ImportError: cannot import name 'render_comparison'`; argparse SystemExit on unknown `compare` command)
 
-- [ ] **Step 3: Extend `evalharness/report.py`**
+- [ ] **Step 3: Extend `retrieval_eval/report.py`**
 
 Add `.best { background: #e8f5e9; font-weight: 600; }` to the `CSS` string, then append:
 
@@ -999,7 +999,7 @@ def render_comparison(runs: list[dict]) -> str:
 
 - [ ] **Step 4: Wire the CLI**
 
-In `evalharness/cli.py`, extend the report import to `from evalharness.report import render_comparison, render_report`, add:
+In `retrieval_eval/cli.py`, extend the report import to `from retrieval_eval.report import render_comparison, render_report`, add:
 
 ```python
 def _cmd_compare(args) -> int:
@@ -1034,7 +1034,7 @@ Expected: all pass
 - [ ] **Step 6: Commit**
 
 ```bash
-git add evalharness/report.py evalharness/cli.py tests/test_report.py tests/test_cli.py
+git add retrieval_eval/report.py retrieval_eval/cli.py tests/test_report.py tests/test_cli.py
 git commit -m "feat: compare subcommand renders n-way retriever comparison"
 ```
 
@@ -1067,16 +1067,16 @@ and remove the original bare `data/` line (git cannot re-include files inside an
 Add a `## Comparing retrievers` section after the Quickstart, containing the spec's deliverable sequence:
 
 ```
-evalharness fetch-scifact --out data/scifact
-evalharness run --retriever bm25   --corpus data/scifact/corpus.jsonl --dataset data/scifact/golden.jsonl --out runs/bm25.json
-evalharness run --retriever dense  --dim 256  --embeddings data/scifact/embeddings --corpus data/scifact/corpus.jsonl --dataset data/scifact/golden.jsonl --out runs/dense256.json
-evalharness run --retriever dense  --dim 768  --embeddings data/scifact/embeddings --corpus data/scifact/corpus.jsonl --dataset data/scifact/golden.jsonl --out runs/dense768.json
-evalharness run --retriever dense  --dim 1536 --embeddings data/scifact/embeddings --corpus data/scifact/corpus.jsonl --dataset data/scifact/golden.jsonl --out runs/dense1536.json
-evalharness run --retriever hybrid --dim 1536 --embeddings data/scifact/embeddings --corpus data/scifact/corpus.jsonl --dataset data/scifact/golden.jsonl --out runs/hybrid.json
-evalharness compare runs/bm25.json runs/dense256.json runs/dense768.json runs/dense1536.json runs/hybrid.json --out compare.html
+retrieval-eval fetch-scifact --out data/scifact
+retrieval-eval run --retriever bm25   --corpus data/scifact/corpus.jsonl --dataset data/scifact/golden.jsonl --out runs/bm25.json
+retrieval-eval run --retriever dense  --dim 256  --embeddings data/scifact/embeddings --corpus data/scifact/corpus.jsonl --dataset data/scifact/golden.jsonl --out runs/dense256.json
+retrieval-eval run --retriever dense  --dim 768  --embeddings data/scifact/embeddings --corpus data/scifact/corpus.jsonl --dataset data/scifact/golden.jsonl --out runs/dense768.json
+retrieval-eval run --retriever dense  --dim 1536 --embeddings data/scifact/embeddings --corpus data/scifact/corpus.jsonl --dataset data/scifact/golden.jsonl --out runs/dense1536.json
+retrieval-eval run --retriever hybrid --dim 1536 --embeddings data/scifact/embeddings --corpus data/scifact/corpus.jsonl --dataset data/scifact/golden.jsonl --out runs/hybrid.json
+retrieval-eval compare runs/bm25.json runs/dense256.json runs/dense768.json runs/dense1536.json runs/hybrid.json --out compare.html
 ```
 
-Plus three short prose points, in the project's existing README voice: (1) no OpenAI key needed — `data/scifact/embeddings.*` is a committed full-width (1536) cache, and `--dim` derives 256/512/768 from it at load time (Matryoshka truncate + renormalize); (2) the one-time `evalharness embed` step (requires `pip install -e .[dense]` and `OPENAI_API_KEY`) is how the cache was built and how you build one for your own corpus; (3) determinism holds: eval-time dense scoring is numpy over committed vectors, rounded to 6 decimals so platform float noise can't flip rankings.
+Plus three short prose points, in the project's existing README voice: (1) no OpenAI key needed — `data/scifact/embeddings.*` is a committed full-width (1536) cache, and `--dim` derives 256/512/768 from it at load time (Matryoshka truncate + renormalize); (2) the one-time `retrieval-eval embed` step (requires `pip install -e .[dense]` and `OPENAI_API_KEY`) is how the cache was built and how you build one for your own corpus; (3) determinism holds: eval-time dense scoring is numpy over committed vectors, rounded to 6 decimals so platform float noise can't flip rankings.
 
 - [ ] **Step 3: Commit**
 
@@ -1089,10 +1089,10 @@ git commit -m "docs: retriever comparison workflow, embeddings gitignore excepti
 
 ### Task 8: Real SciFact embedding run (USER-DRIVEN — do not auto-start)
 
-This is a paid OpenAI API run. Per the user's working style, present the preview and wait for their go-ahead. Prerequisites: `data/scifact/corpus.jsonl` + `golden.jsonl` exist (else run `evalharness fetch-scifact --out data/scifact` first — network, ~3 min), `pip install -e .[dense]`, `OPENAI_API_KEY` set.
+This is a paid OpenAI API run. Per the user's working style, present the preview and wait for their go-ahead. Prerequisites: `data/scifact/corpus.jsonl` + `golden.jsonl` exist (else run `retrieval-eval fetch-scifact --out data/scifact` first — network, ~3 min), `pip install -e .[dense]`, `OPENAI_API_KEY` set.
 
 **Preview to present:**
-- Command: `evalharness embed --corpus data/scifact/corpus.jsonl --queries data/scifact/golden.jsonl --out data/scifact/embeddings`
+- Command: `retrieval-eval embed --corpus data/scifact/corpus.jsonl --queries data/scifact/golden.jsonl --out data/scifact/embeddings`
 - Volume: ~5,183 docs + ~300 queries ≈ 5,483 texts at full 1536 width, 55 batches of 100.
 - Cost: text-embedding-3-small at $0.02/1M tokens; SciFact abstracts ≈ 250 tokens avg → roughly 1.4M tokens ≈ **$0.03**.
 - Runtime: a few minutes; per-batch progress lines (`embedded 500/5483`).

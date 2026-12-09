@@ -1,6 +1,6 @@
 # Reranker design: cacheable, deterministic, one-time scoring
 
-Status: IMPLEMENTED 2026-07-13 (27ec72c): `evalharness/rerank.py`,
+Status: IMPLEMENTED 2026-07-13 (27ec72c): `retrieval_eval/rerank.py`,
 `rerank-score` subcommand, `run --rerank CACHE --rerank-top-n N`, `[rerank]`
 extra. Scoring passes and the bakeoff are the remaining steps. Design
 written earlier the same day, after Phase 3 promoted dense-3large@3072. Motivation: hit@5 (0.81+) far exceeds hit@1 (0.61-0.66)
@@ -59,7 +59,7 @@ prefers a torch dependency over another vendor.
 
 The "no torch" design line becomes "no torch at eval time": torch and
 sentence-transformers live in an optional extra (`pip install
-evalharness[rerank]`), lazy-imported inside `rerank-score` only, exactly how
+retrieval-eval[rerank]`), lazy-imported inside `rerank-score` only, exactly how
 openai is quarantined in embed.py. Eval time stays numpy-only; CI and other
 machines read the committed cache and never need torch.
 

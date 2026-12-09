@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from evalharness.cli import main
+from retrieval_eval.cli import main
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -21,7 +21,7 @@ def test_run_writes_run_json(tmp_path):
 def test_gate_passes_against_own_baseline(tmp_path):
     main(run_args(tmp_path, "baseline.json"))
     main(run_args(tmp_path, "run.json"))
-    cfg = tmp_path / "evalharness.toml"
+    cfg = tmp_path / "retrieval-eval.toml"
     cfg.write_text('[gates]\n"hit@3" = 0.02\n', encoding="utf-8")
     code = main(["gate", str(tmp_path / "baseline.json"),
                  str(tmp_path / "run.json"), "--config", str(cfg)])
@@ -36,7 +36,7 @@ def test_gate_fails_on_regression(tmp_path, capsys):
     run = json.loads(run_path.read_text(encoding="utf-8"))
     run["aggregates"]["hit@3"] = 0.0
     run_path.write_text(json.dumps(run), encoding="utf-8")
-    cfg = tmp_path / "evalharness.toml"
+    cfg = tmp_path / "retrieval-eval.toml"
     cfg.write_text('[gates]\n"hit@3" = 0.02\n', encoding="utf-8")
     code = main(["gate", str(tmp_path / "baseline.json"), str(run_path),
                  "--config", str(cfg)])
@@ -96,7 +96,7 @@ def test_split_is_deterministic_and_disjoint(tmp_path):
                  "--dev", str(dev), "--holdout", str(hold),
                  "--holdout-every", "2"])
     assert code == 0
-    from evalharness.dataset import load_golden_set
+    from retrieval_eval.dataset import load_golden_set
     d, h = load_golden_set(dev), load_golden_set(hold)
     all_ids = {e.query_id for e in load_golden_set(FIXTURES / "mini_golden.jsonl")}
     assert {e.query_id for e in d} | {e.query_id for e in h} == all_ids
@@ -146,22 +146,22 @@ def test_compare_warns_on_duplicate_fingerprints(tmp_path, capsys):
 
 
 def test_format_progress_rate_and_eta():
-    from evalharness.cli import format_progress
+    from retrieval_eval.cli import format_progress
     assert format_progress(1000, 5000, 100.0) == "1000/5000 pairs | 10.0 pairs/s | eta 6m 40s"
 
 
 def test_format_progress_hours_eta():
-    from evalharness.cli import format_progress
+    from retrieval_eval.cli import format_progress
     assert format_progress(100, 36100, 10.0).endswith("eta 1h 00m")
 
 
 def test_format_progress_no_rate_yet():
-    from evalharness.cli import format_progress
+    from retrieval_eval.cli import format_progress
     assert format_progress(0, 10, 0.0) == "0/10 pairs | 0.0 pairs/s | eta ?"
 
 
 def test_format_progress_resume_baseline_excluded_from_rate():
-    from evalharness.cli import format_progress
+    from retrieval_eval.cli import format_progress
     # resumed run: 2500 cached at start, 1000 newly scored in 100s
     # rate must reflect only new work; eta covers what remains
     line = format_progress(3500, 5500, 100.0, baseline=2500)
@@ -169,12 +169,12 @@ def test_format_progress_resume_baseline_excluded_from_rate():
 
 
 def test_format_progress_resume_start_no_new_work_yet():
-    from evalharness.cli import format_progress
+    from retrieval_eval.cli import format_progress
     assert format_progress(2500, 5500, 0.5, baseline=2500).endswith("eta ?")
 
 
 def test_format_progress_negative_rate_clamped_during_cache_skip():
-    from evalharness.cli import format_progress
+    from retrieval_eval.cli import format_progress
     # resume: checkpoint line for a fully cached chunk reports done=2500
     # while baseline=5000; rate must clamp to zero, not go negative
     assert format_progress(2500, 5500, 0.01, baseline=5000) == "2500/5500 pairs | 0.0 pairs/s | eta ?"

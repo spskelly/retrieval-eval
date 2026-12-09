@@ -3,11 +3,11 @@ from pathlib import Path
 
 import pytest
 
-from evalharness.dense import text_sha
-from evalharness.rerank import (RerankCache, RerankedRetriever,
+from retrieval_eval.dense import text_sha
+from retrieval_eval.rerank import (RerankCache, RerankedRetriever,
                                 build_rerank_cache, load_rerank_cache,
                                 pair_key, save_rerank_cache)
-from evalharness.retriever import BM25Retriever
+from retrieval_eval.retriever import BM25Retriever
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -156,7 +156,7 @@ def test_blend_alpha_in_name_and_fingerprint():
 
 
 def test_rerank_score_cli_writes_cache_and_is_incremental(tmp_path, monkeypatch):
-    import evalharness.cli as cli
+    import retrieval_eval.cli as cli
     calls = []
 
     def fake_fn(model, revision=None, batch_size=32, **kw):
@@ -186,7 +186,7 @@ def test_rerank_score_cli_writes_cache_and_is_incremental(tmp_path, monkeypatch)
 
 
 def test_run_cli_with_rerank(tmp_path, monkeypatch):
-    import evalharness.cli as cli
+    import retrieval_eval.cli as cli
 
     def fake_fn(model, revision=None, batch_size=32, **kw):
         return lambda pairs: fake_score(pairs)
@@ -210,7 +210,7 @@ def test_run_cli_with_rerank(tmp_path, monkeypatch):
 
 
 def test_score_with_backoff_halves_batch_on_oom_and_sticks():
-    from evalharness.rerank import _score_with_backoff
+    from retrieval_eval.rerank import _score_with_backoff
     calls = []
 
     def predict(pairs, batch_size):
@@ -229,7 +229,7 @@ def test_score_with_backoff_halves_batch_on_oom_and_sticks():
 
 
 def test_score_with_backoff_reraises_non_oom_and_at_floor():
-    from evalharness.rerank import _score_with_backoff
+    from retrieval_eval.rerank import _score_with_backoff
     import pytest
 
     def bad(pairs, batch_size):

@@ -1,8 +1,8 @@
 from pathlib import Path
 
-from evalharness.dataset import load_corpus, load_golden_set
-from evalharness.mining import mine_confusers
-from evalharness.retriever import BM25Retriever
+from retrieval_eval.dataset import load_corpus, load_golden_set
+from retrieval_eval.mining import mine_confusers
+from retrieval_eval.retriever import BM25Retriever
 
 FIXTURES = Path(__file__).parent / "fixtures"
 

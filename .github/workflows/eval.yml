@@ -24,9 +24,9 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -e .
-      - run: evalharness run --corpus tests/fixtures/mini_corpus.jsonl --dataset tests/fixtures/mini_golden.jsonl --k 5 --verify --out run.json
-      - run: evalharness gate baselines/mini_bm25.json run.json
-      - run: evalharness report run.json --baseline baselines/mini_bm25.json --out report.html
+      - run: retrieval-eval run --corpus tests/fixtures/mini_corpus.jsonl --dataset tests/fixtures/mini_golden.jsonl --k 5 --verify --out run.json
+      - run: retrieval-eval gate baselines/mini_bm25.json run.json
+      - run: retrieval-eval report run.json --baseline baselines/mini_bm25.json --out report.html
       - uses: actions/upload-artifact@v4
         with:
           name: eval-report

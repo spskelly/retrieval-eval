@@ -1,4 +1,4 @@
-from evalharness.snapshot import check_gates, diff_runs
+from retrieval_eval.snapshot import check_gates, diff_runs
 
 
 def make_run(aggregates, fingerprint="fp", dataset_sha="ds"):

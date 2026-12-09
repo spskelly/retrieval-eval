@@ -1,4 +1,4 @@
-# quality gates: max allowed worsening per metric, checked by `evalharness gate`.
+# quality gates: max allowed worsening per metric, checked by `retrieval-eval gate`.
 # direction is metric-aware: hit@3 dropping is a regression, gold_rank rising is.
 [gates]
 "hit@3" = 0.02

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from html import escape
 
-from evalharness.metrics import LOWER_IS_BETTER
+from retrieval_eval.metrics import LOWER_IS_BETTER
 
 CSS = """
 body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 70rem;

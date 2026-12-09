@@ -22,7 +22,7 @@ Everything through "tooling" below is DONE and committed to master (through
   expert qrels; the audit flags but never corrects (W3, and
   `docs/campaign/audit-findings.md`). No label-repair phase.
 - Tooling for the phases below already shipped:
-  - `evalharness split GOLDEN --dev D --holdout H [--holdout-every N]` -
+  - `retrieval-eval split GOLDEN --dev D --holdout H [--holdout-every N]` -
     deterministic dev/holdout split.
   - `run` flags: `--k1 --b` (bm25), `--rrf-k --dense-weight` (hybrid),
     `--dim` (dense). Non-default values self-label the retriever
@@ -182,7 +182,7 @@ The instrument before the instrumented. This is free (no API cost). Note the
 scope change from earlier drafts: we do NOT repair labels (see W3, the labels
 are expert-grade), so Phase 1 is now just the split plus a one-time re-baseline.
 
-1. **Split dev/holdout.** `evalharness split data/scifact/golden.jsonl --dev
+1. **Split dev/holdout.** `retrieval-eval split data/scifact/golden.jsonl --dev
    data/scifact/golden-dev.jsonl --holdout data/scifact/golden-holdout.jsonl`.
    Deterministic by sorted query_id (every nth to holdout, `--holdout-every`,
    default 3), reproducible byte-for-byte, no randomness. All tuning runs use
@@ -195,11 +195,11 @@ are expert-grade), so Phase 1 is now just the split plus a one-time re-baseline.
 
        C="--corpus data/scifact/corpus.jsonl --dataset data/scifact/golden-dev.jsonl"
        E="--embeddings data/scifact/embeddings"
-       evalharness run --retriever bm25            $C --out baselines/dev_bm25.json
-       evalharness run --retriever dense  --dim 256  $E $C --out baselines/dev_dense256.json
-       evalharness run --retriever dense  --dim 768  $E $C --out baselines/dev_dense768.json
-       evalharness run --retriever dense  --dim 1536 $E $C --out baselines/dev_dense1536.json
-       evalharness run --retriever hybrid --dim 1536 $E $C --out baselines/dev_hybrid.json
+       retrieval-eval run --retriever bm25            $C --out baselines/dev_bm25.json
+       retrieval-eval run --retriever dense  --dim 256  $E $C --out baselines/dev_dense256.json
+       retrieval-eval run --retriever dense  --dim 768  $E $C --out baselines/dev_dense768.json
+       retrieval-eval run --retriever dense  --dim 1536 $E $C --out baselines/dev_dense1536.json
+       retrieval-eval run --retriever hybrid --dim 1536 $E $C --out baselines/dev_hybrid.json
 3. **(Optional, keep as a flag not an action) triage the audit's 42 suspects.**
    The discriminating question for each is "does the gold abstract plausibly
    source this claim" (reading comprehension), not "is the science correct"
@@ -237,9 +237,9 @@ argues for:
     C="--corpus data/scifact/corpus.jsonl --dataset data/scifact/golden-dev.jsonl"
     E="--embeddings data/scifact/embeddings --dim 1536"
     for w in 0.2 0.3 0.4 0.5 0.6 0.7 0.8; do
-      evalharness run --retriever hybrid --dense-weight $w $E $C --out runs/hybrid_w$w.json
+      retrieval-eval run --retriever hybrid --dense-weight $w $E $C --out runs/hybrid_w$w.json
     done
-    evalharness compare baselines/dev_dense1536.json runs/hybrid_w*.json --out runs/weight_sweep.html
+    retrieval-eval compare baselines/dev_dense1536.json runs/hybrid_w*.json --out runs/weight_sweep.html
 
 The two structural changes (tokenizer, gated fusion) DO need code, so each is
 its own worktree branch with its own tests and a dev run file. These can run
@@ -259,7 +259,7 @@ lexical tuning. Doing Phase 2 first also means the new model lands into an
 already-tuned system and a cleaned eval.
 
 - **`text-embedding-3-large`** is the drop-in candidate: same API, same
-  Matryoshka property, `evalharness embed --model text-embedding-3-large`
+  Matryoshka property, `retrieval-eval embed --model text-embedding-3-large`
   works today with no code change. Costs roughly 6.5x small (~$0.20 for
   SciFact, still trivial). Native width 3072 doubles the cache to ~34 MB
   committed (W7); the dimension ladder experiment (256/768/1536/3072) is then

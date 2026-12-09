@@ -6,7 +6,7 @@ import json
 import random
 from typing import Callable
 
-from evalharness.llm import extract_json
+from retrieval_eval.llm import extract_json
 
 GENQ_PROMPT = """you are helping build a retrieval evaluation golden set.
 read the document below and write one natural question that this document

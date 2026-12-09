@@ -7,8 +7,8 @@ Usage: python scripts/build_golden_full.py
 """
 from pathlib import Path
 
-from evalharness.beir import convert_beir
-from evalharness.dataset import load_golden_set, save_golden_set
+from retrieval_eval.beir import convert_beir
+from retrieval_eval.dataset import load_golden_set, save_golden_set
 
 RAW = Path("data/scifact/raw/scifact")
 TEST = Path("data/scifact/golden.jsonl")

@@ -1,10 +1,10 @@
-# Eval Harness v1 Implementation Plan
+# retrieval-eval v1 Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** A retrieval evaluation harness with a fully deterministic metric core, golden-set construction tooling, snapshot-to-git CI gating, and an LLM used strictly as a post-hoc auditor.
 
-**Architecture:** A single Python package (`evalharness/`) with a JSONL golden-set schema at the center. A retriever adapter protocol produces rankings; a pure-function metric registry scores them; the runner emits a canonical, timestamp-free run JSON that is the machine-readable artifact. Snapshots, diffs, gates, and the HTML report all derive from that JSON. LLM features (question generation, audit) are a separate optional layer that reads run output and never touches scores.
+**Architecture:** A single Python package (`retrieval_eval/`) with a JSONL golden-set schema at the center. A retriever adapter protocol produces rankings; a pure-function metric registry scores them; the runner emits a canonical, timestamp-free run JSON that is the machine-readable artifact. Snapshots, diffs, gates, and the HTML report all derive from that JSON. LLM features (question generation, audit) are a separate optional layer that reads run output and never touches scores.
 
 **Tech Stack:** Python 3.11+, stdlib everywhere possible. Runtime deps: `rank-bm25` (reference retriever). Dev dep: `pytest`. Optional extra: `anthropic` (milestone 2 LLM features only).
 
@@ -17,7 +17,7 @@
 - Every `open()` / `read_text()` / `write_text()` passes `encoding="utf-8"` explicitly (Windows defaults to cp1252).
 - Determinism rules: every iteration over a dict or set is `sorted()`; every ranking tie-break is by `doc_id`; run JSON is dumped with `sort_keys=True`; **no timestamps inside any diffable artifact** (run JSON, baselines). Timestamps go in filenames or provenance fields only.
 - Use the project venv: `.venv/Scripts/python.exe` on Windows. Never system Python.
-- Working package name is `evalharness`. Check PyPI availability and rebrand before any publish; do not spend time on naming now.
+- Working package name is `retrieval-eval`. Check PyPI availability and rebrand before any publish; do not spend time on naming now.
 - Commit after every task. TDD: test first, watch it fail, implement, watch it pass.
 
 ## Design Decisions (answers to the handoff's open questions)
@@ -26,9 +26,9 @@ These were the section 5 open questions. Decisions made here bind all tasks.
 
 1. **Metric interface / pluggability:** A metric is a plain function `(ranking: list[str], example: GoldenExample) -> float | None` registered in a module-level dict `METRICS`. `None` means "not applicable for this query" (e.g. confuser metrics on a query with no confusers) and is excluded from aggregation. No plugin system, no entry points, no ABC. Adding a metric is adding a function and a dict entry. A `LOWER_IS_BETTER` set marks direction so gating and report coloring work for rank-style metrics.
 2. **Golden-set schema:** JSONL, one example per line: `query_id`, `query`, `gold` (dict of doc_id to integer relevance grade >= 1), `confusers` (list of doc_ids that must not outrank gold), `query_type` (free-form taxonomy tag), `provenance` (source: benchmark | llm | human, created_by, reviewed_by, reviewed_at). Validation rejects empty gold, grades < 1, confuser/gold overlap, unknown sources, duplicate query_ids.
-3. **Where the LLM sits:** In a separate `evalharness audit` command that consumes a *completed* run JSON plus the golden set and emits `audit.json` (suspect labels, defensible misses). Disabling the LLM is simply not running the command; the score pipeline has no code path that imports `anthropic`. Question generation (`genq`) likewise only writes *candidates* that a human review queue must approve before they enter the golden set.
+3. **Where the LLM sits:** In a separate `retrieval-eval audit` command that consumes a *completed* run JSON plus the golden set and emits `audit.json` (suspect labels, defensible misses). Disabling the LLM is simply not running the command; the score pipeline has no code path that imports `anthropic`. Question generation (`genq`) likewise only writes *candidates* that a human review queue must approve before they enter the golden set.
 4. **Retriever adapter boundary:** A 3-member protocol: `name: str`, `retrieve(query: str, k: int) -> list[str]` (doc_ids, best first), `fingerprint() -> str` (stable hash of config + corpus so runs are comparable). v1 ships one reference implementation (BM25). HTTP/subprocess adapters are v2; the protocol is documented in the README so others can implement it.
-5. **Snapshot format and gating:** The run JSON is the canonical machine-readable artifact. A baseline is just a run JSON committed under `baselines/`. `diff` compares aggregate metrics and flags fingerprint/dataset mismatches. `gate` reads allowed-change thresholds from `evalharness.toml` (stdlib `tomllib`), is direction-aware, and exits nonzero on violation. That exit code is the CI gate.
+5. **Snapshot format and gating:** The run JSON is the canonical machine-readable artifact. A baseline is just a run JSON committed under `baselines/`. `diff` compares aggregate metrics and flags fingerprint/dataset mismatches. `gate` reads allowed-change thresholds from `retrieval-eval.toml` (stdlib `tomllib`), is direction-aware, and exits nonzero on violation. That exit code is the CI gate.
 6. **Report vs machine-readable:** Both, with a strict hierarchy: JSON is canonical, the self-contained HTML report is a derived view (stdlib string building + `html.escape`, zero external resources). No report configuration system.
 7. **Roads/LiDAR convergence:** Deliberately **not** generalized. The metric signature `(ranking, example) -> float` is already the generic "golden label + deterministic metric" core; the roads tuning loop can copy the pattern later. Building a shared abstraction now for a hypothetical second consumer is the exact 90%-and-abandon trap the brief warns about.
 
@@ -45,13 +45,13 @@ These were the section 5 open questions. Decisions made here bind all tasks.
 ## File Structure
 
 ```
-eval-harness/
+retrieval-eval/
   pyproject.toml
-  evalharness.toml            # gate thresholds
+  retrieval-eval.toml            # gate thresholds
   README.md
   .gitignore
   .github/workflows/eval.yml
-  evalharness/
+  retrieval_eval/
     __init__.py
     dataset.py                # golden-set schema, jsonl io, corpus io, hashing
     metrics.py                # metric functions + METRICS registry + LOWER_IS_BETTER
@@ -92,10 +92,10 @@ eval-harness/
 ### Task 1: Project scaffold
 
 **Files:**
-- Create: `pyproject.toml`, `evalharness/__init__.py`, `tests/test_dataset.py` (smoke only), `.gitignore`
+- Create: `pyproject.toml`, `retrieval_eval/__init__.py`, `tests/test_dataset.py` (smoke only), `.gitignore`
 
 **Interfaces:**
-- Produces: installable package `evalharness`, `pytest` configured with a `slow` marker excluded by default.
+- Produces: installable package `retrieval-eval`, `pytest` configured with a `slow` marker excluded by default.
 
 - [ ] **Step 1: Initialize repo and venv**
 
@@ -107,7 +107,7 @@ git init; python -m venv .venv; .venv/Scripts/python.exe -m pip install --upgrad
 
 ```toml
 [project]
-name = "evalharness"
+name = "retrieval-eval"
 version = "0.1.0"
 description = "deterministic retrieval evaluation harness. evals as regression tests, not vibes."
 requires-python = ">=3.11"
@@ -118,14 +118,14 @@ llm = ["anthropic>=0.40"]
 dev = ["pytest>=8"]
 
 [project.scripts]
-evalharness = "evalharness.cli:main"
+retrieval-eval = "retrieval_eval.cli:main"
 
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["evalharness"]
+packages = ["retrieval_eval"]
 
 [tool.pytest.ini_options]
 markers = ["slow: needs downloaded data or network; run with -m slow"]
@@ -145,7 +145,7 @@ report.html
 
 - [ ] **Step 4: Write empty package and a smoke test**
 
-`evalharness/__init__.py`:
+`retrieval_eval/__init__.py`:
 ```python
 """deterministic retrieval evaluation harness."""
 __version__ = "0.1.0"
@@ -154,8 +154,8 @@ __version__ = "0.1.0"
 `tests/test_dataset.py`:
 ```python
 def test_package_imports():
-    import evalharness
-    assert evalharness.__version__ == "0.1.0"
+    import retrieval_eval
+    assert retrieval_eval.__version__ == "0.1.0"
 ```
 
 - [ ] **Step 5: Install and run**
@@ -166,7 +166,7 @@ Expected: 1 passed
 - [ ] **Step 6: Commit**
 
 ```powershell
-git add -A; git commit -m "chore: scaffold evalharness package"
+git add -A; git commit -m "chore: scaffold retrieval-eval package"
 ```
 
 ---
@@ -174,7 +174,7 @@ git add -A; git commit -m "chore: scaffold evalharness package"
 ### Task 2: Golden-set schema and JSONL IO
 
 **Files:**
-- Create: `evalharness/dataset.py`
+- Create: `retrieval_eval/dataset.py`
 - Test: `tests/test_dataset.py` (extend)
 
 **Interfaces:**
@@ -194,7 +194,7 @@ import json
 
 import pytest
 
-from evalharness.dataset import (
+from retrieval_eval.dataset import (
     GoldenExample, Provenance, dataset_sha, load_corpus, load_golden_set,
     save_corpus, save_golden_set, validate_example,
 )
@@ -263,9 +263,9 @@ def test_corpus_round_trip(tmp_path):
 - [ ] **Step 2: Run tests to verify they fail**
 
 Run: `.venv/Scripts/python.exe -m pytest tests/test_dataset.py -v`
-Expected: FAIL with `ModuleNotFoundError: No module named 'evalharness.dataset'` (collection error)
+Expected: FAIL with `ModuleNotFoundError: No module named 'retrieval_eval.dataset'` (collection error)
 
-- [ ] **Step 3: Implement `evalharness/dataset.py`**
+- [ ] **Step 3: Implement `retrieval_eval/dataset.py`**
 
 ```python
 """golden-set schema, jsonl io, corpus io, hashing."""
@@ -377,7 +377,7 @@ Expected: all PASS
 - [ ] **Step 5: Commit**
 
 ```powershell
-git add evalharness/dataset.py tests/test_dataset.py; git commit -m "feat: golden-set schema with provenance and jsonl io"
+git add retrieval_eval/dataset.py tests/test_dataset.py; git commit -m "feat: golden-set schema with provenance and jsonl io"
 ```
 
 ---
@@ -385,11 +385,11 @@ git add evalharness/dataset.py tests/test_dataset.py; git commit -m "feat: golde
 ### Task 3: Deterministic metric core
 
 **Files:**
-- Create: `evalharness/metrics.py`
+- Create: `retrieval_eval/metrics.py`
 - Test: `tests/test_metrics.py`
 
 **Interfaces:**
-- Consumes: `GoldenExample` from `evalharness.dataset`.
+- Consumes: `GoldenExample` from `retrieval_eval.dataset`.
 - Produces:
   - `hit_at_k(ranking, example, k) -> float`, `mrr(ranking, example) -> float`, `ndcg_at_k(ranking, example, k) -> float`, `gold_rank(ranking, example) -> float | None`, `confusers_above_gold(ranking, example) -> float | None`
   - `METRICS: dict[str, Callable[[list[str], GoldenExample], float | None]]` with keys exactly: `"hit@1"`, `"hit@3"`, `"hit@5"`, `"mrr"`, `"ndcg@10"`, `"gold_rank"`, `"confusers_above_gold"`
@@ -401,8 +401,8 @@ git add evalharness/dataset.py tests/test_dataset.py; git commit -m "feat: golde
 ```python
 import pytest
 
-from evalharness.dataset import GoldenExample, Provenance
-from evalharness.metrics import (
+from retrieval_eval.dataset import GoldenExample, Provenance
+from retrieval_eval.metrics import (
     LOWER_IS_BETTER, METRICS, confusers_above_gold, gold_rank, hit_at_k,
     mrr, ndcg_at_k,
 )
@@ -472,9 +472,9 @@ def test_registry_shape():
 - [ ] **Step 2: Run tests to verify they fail**
 
 Run: `.venv/Scripts/python.exe -m pytest tests/test_metrics.py -v`
-Expected: FAIL with `ModuleNotFoundError: No module named 'evalharness.metrics'`
+Expected: FAIL with `ModuleNotFoundError: No module named 'retrieval_eval.metrics'`
 
-- [ ] **Step 3: Implement `evalharness/metrics.py`**
+- [ ] **Step 3: Implement `retrieval_eval/metrics.py`**
 
 ```python
 """deterministic retrieval metrics. a metric is (ranking, example) -> float | None.
@@ -488,7 +488,7 @@ from __future__ import annotations
 import math
 from typing import Callable
 
-from evalharness.dataset import GoldenExample
+from retrieval_eval.dataset import GoldenExample
 
 # metrics where a smaller value is the better result (rank-style metrics).
 # gating and report coloring use this to get regression direction right.
@@ -560,7 +560,7 @@ Expected: all PASS
 - [ ] **Step 5: Commit**
 
 ```powershell
-git add evalharness/metrics.py tests/test_metrics.py; git commit -m "feat: deterministic metric core with registry"
+git add retrieval_eval/metrics.py tests/test_metrics.py; git commit -m "feat: deterministic metric core with registry"
 ```
 
 ---
@@ -568,7 +568,7 @@ git add evalharness/metrics.py tests/test_metrics.py; git commit -m "feat: deter
 ### Task 4: Retriever protocol and BM25 reference retriever
 
 **Files:**
-- Create: `evalharness/retriever.py`
+- Create: `retrieval_eval/retriever.py`
 - Test: `tests/test_retriever.py`
 
 **Interfaces:**
@@ -581,7 +581,7 @@ git add evalharness/metrics.py tests/test_metrics.py; git commit -m "feat: deter
 
 `tests/test_retriever.py`:
 ```python
-from evalharness.retriever import BM25Retriever, tokenize
+from retrieval_eval.retriever import BM25Retriever, tokenize
 
 CORPUS = {
     "d1": "the moon orbits the earth every 27 days",
@@ -622,9 +622,9 @@ def test_k_larger_than_corpus_is_safe():
 - [ ] **Step 2: Run tests to verify they fail**
 
 Run: `.venv/Scripts/python.exe -m pytest tests/test_retriever.py -v`
-Expected: FAIL with `ModuleNotFoundError: No module named 'evalharness.retriever'`
+Expected: FAIL with `ModuleNotFoundError: No module named 'retrieval_eval.retriever'`
 
-- [ ] **Step 3: Implement `evalharness/retriever.py`**
+- [ ] **Step 3: Implement `retrieval_eval/retriever.py`**
 
 ```python
 """retriever adapter protocol and the bm25 reference implementation."""
@@ -690,7 +690,7 @@ Expected: all PASS
 - [ ] **Step 5: Commit**
 
 ```powershell
-git add evalharness/retriever.py tests/test_retriever.py; git commit -m "feat: retriever protocol and deterministic bm25 reference"
+git add retrieval_eval/retriever.py tests/test_retriever.py; git commit -m "feat: retriever protocol and deterministic bm25 reference"
 ```
 
 ---
@@ -698,7 +698,7 @@ git add evalharness/retriever.py tests/test_retriever.py; git commit -m "feat: r
 ### Task 5: Runner with aggregation and determinism verification
 
 **Files:**
-- Create: `evalharness/runner.py`, `tests/fixtures/mini_corpus.jsonl`, `tests/fixtures/mini_golden.jsonl`
+- Create: `retrieval_eval/runner.py`, `tests/fixtures/mini_corpus.jsonl`, `tests/fixtures/mini_golden.jsonl`
 - Test: `tests/test_runner.py`
 
 **Interfaces:**
@@ -752,9 +752,9 @@ from pathlib import Path
 
 import pytest
 
-from evalharness.dataset import load_corpus, load_golden_set
-from evalharness.retriever import BM25Retriever
-from evalharness.runner import run_eval
+from retrieval_eval.dataset import load_corpus, load_golden_set
+from retrieval_eval.retriever import BM25Retriever
+from retrieval_eval.runner import run_eval
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -816,9 +816,9 @@ def test_verify_catches_nondeterministic_retriever(setup):
 - [ ] **Step 3: Run tests to verify they fail**
 
 Run: `.venv/Scripts/python.exe -m pytest tests/test_runner.py -v`
-Expected: FAIL with `ModuleNotFoundError: No module named 'evalharness.runner'`
+Expected: FAIL with `ModuleNotFoundError: No module named 'retrieval_eval.runner'`
 
-- [ ] **Step 4: Implement `evalharness/runner.py`**
+- [ ] **Step 4: Implement `retrieval_eval/runner.py`**
 
 ```python
 """execute an eval and produce the canonical run record.
@@ -829,9 +829,9 @@ produce a byte-identical record.
 """
 from __future__ import annotations
 
-from evalharness.dataset import GoldenExample, dataset_sha
-from evalharness.metrics import METRICS
-from evalharness.retriever import Retriever
+from retrieval_eval.dataset import GoldenExample, dataset_sha
+from retrieval_eval.metrics import METRICS
+from retrieval_eval.retriever import Retriever
 
 
 def _aggregate(rows: list[dict]) -> dict:
@@ -881,7 +881,7 @@ Expected: all PASS
 - [ ] **Step 6: Commit**
 
 ```powershell
-git add evalharness/runner.py tests/test_runner.py tests/fixtures; git commit -m "feat: eval runner with timestamp-free run record and verify mode"
+git add retrieval_eval/runner.py tests/test_runner.py tests/fixtures; git commit -m "feat: eval runner with timestamp-free run record and verify mode"
 ```
 
 ---
@@ -889,7 +889,7 @@ git add evalharness/runner.py tests/test_runner.py tests/fixtures; git commit -m
 ### Task 6: Snapshot diff and gates
 
 **Files:**
-- Create: `evalharness/snapshot.py`, `evalharness.toml`
+- Create: `retrieval_eval/snapshot.py`, `retrieval-eval.toml`
 - Test: `tests/test_snapshot.py`
 
 **Interfaces:**
@@ -902,7 +902,7 @@ git add evalharness/runner.py tests/test_runner.py tests/fixtures; git commit -m
 
 `tests/test_snapshot.py`:
 ```python
-from evalharness.snapshot import check_gates, diff_runs
+from retrieval_eval.snapshot import check_gates, diff_runs
 
 
 def make_run(aggregates, fingerprint="fp", dataset_sha="ds"):
@@ -955,9 +955,9 @@ def test_gate_fails_on_missing_metric():
 - [ ] **Step 2: Run tests to verify they fail**
 
 Run: `.venv/Scripts/python.exe -m pytest tests/test_snapshot.py -v`
-Expected: FAIL with `ModuleNotFoundError: No module named 'evalharness.snapshot'`
+Expected: FAIL with `ModuleNotFoundError: No module named 'retrieval_eval.snapshot'`
 
-- [ ] **Step 3: Implement `evalharness/snapshot.py`**
+- [ ] **Step 3: Implement `retrieval_eval/snapshot.py`**
 
 ```python
 """baseline diffing and quality gates.
@@ -967,7 +967,7 @@ allowed worsening; direction comes from metrics.LOWER_IS_BETTER.
 """
 from __future__ import annotations
 
-from evalharness.metrics import LOWER_IS_BETTER
+from retrieval_eval.metrics import LOWER_IS_BETTER
 
 
 def diff_runs(baseline: dict, run: dict) -> dict:
@@ -1002,10 +1002,10 @@ def check_gates(diff: dict, gates: dict[str, float]) -> list[str]:
     return violations
 ```
 
-- [ ] **Step 4: Write `evalharness.toml` (repo root)**
+- [ ] **Step 4: Write `retrieval-eval.toml` (repo root)**
 
 ```toml
-# quality gates: max allowed worsening per metric, checked by `evalharness gate`.
+# quality gates: max allowed worsening per metric, checked by `retrieval-eval gate`.
 # direction is metric-aware: hit@3 dropping is a regression, gold_rank rising is.
 [gates]
 "hit@3" = 0.02
@@ -1021,7 +1021,7 @@ Expected: all PASS
 - [ ] **Step 6: Commit**
 
 ```powershell
-git add evalharness/snapshot.py evalharness.toml tests/test_snapshot.py; git commit -m "feat: baseline diff and direction-aware quality gates"
+git add retrieval_eval/snapshot.py retrieval-eval.toml tests/test_snapshot.py; git commit -m "feat: baseline diff and direction-aware quality gates"
 ```
 
 ---
@@ -1029,15 +1029,15 @@ git add evalharness/snapshot.py evalharness.toml tests/test_snapshot.py; git com
 ### Task 7: CLI with run, diff, and gate commands
 
 **Files:**
-- Create: `evalharness/cli.py`
+- Create: `retrieval_eval/cli.py`
 - Test: `tests/test_cli.py`
 
 **Interfaces:**
 - Consumes: everything from tasks 2-6.
 - Produces: `main(argv: list[str] | None = None) -> int`. Subcommands:
-  - `evalharness run --corpus C --dataset D --out O [--k 10] [--verify]`
-  - `evalharness diff BASELINE RUN`
-  - `evalharness gate BASELINE RUN [--config evalharness.toml]`
+  - `retrieval-eval run --corpus C --dataset D --out O [--k 10] [--verify]`
+  - `retrieval-eval diff BASELINE RUN`
+  - `retrieval-eval gate BASELINE RUN [--config retrieval-eval.toml]`
 - Later tasks append subcommands to the same parser (`report`, `fetch-scifact`, `mine-confusers`, `review`, `genq`, `audit`).
 
 - [ ] **Step 1: Write the failing tests**
@@ -1047,7 +1047,7 @@ git add evalharness/snapshot.py evalharness.toml tests/test_snapshot.py; git com
 import json
 from pathlib import Path
 
-from evalharness.cli import main
+from retrieval_eval.cli import main
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -1067,7 +1067,7 @@ def test_run_writes_run_json(tmp_path):
 def test_gate_passes_against_own_baseline(tmp_path):
     main(run_args(tmp_path, "baseline.json"))
     main(run_args(tmp_path, "run.json"))
-    cfg = tmp_path / "evalharness.toml"
+    cfg = tmp_path / "retrieval-eval.toml"
     cfg.write_text('[gates]\n"hit@3" = 0.02\n', encoding="utf-8")
     code = main(["gate", str(tmp_path / "baseline.json"),
                  str(tmp_path / "run.json"), "--config", str(cfg)])
@@ -1082,7 +1082,7 @@ def test_gate_fails_on_regression(tmp_path, capsys):
     run = json.loads(run_path.read_text(encoding="utf-8"))
     run["aggregates"]["hit@3"] = 0.0
     run_path.write_text(json.dumps(run), encoding="utf-8")
-    cfg = tmp_path / "evalharness.toml"
+    cfg = tmp_path / "retrieval-eval.toml"
     cfg.write_text('[gates]\n"hit@3" = 0.02\n', encoding="utf-8")
     code = main(["gate", str(tmp_path / "baseline.json"), str(run_path),
                  "--config", str(cfg)])
@@ -1102,9 +1102,9 @@ def test_diff_prints_table(tmp_path, capsys):
 - [ ] **Step 2: Run tests to verify they fail**
 
 Run: `.venv/Scripts/python.exe -m pytest tests/test_cli.py -v`
-Expected: FAIL with `ModuleNotFoundError: No module named 'evalharness.cli'`
+Expected: FAIL with `ModuleNotFoundError: No module named 'retrieval_eval.cli'`
 
-- [ ] **Step 3: Implement `evalharness/cli.py`**
+- [ ] **Step 3: Implement `retrieval_eval/cli.py`**
 
 ```python
 """argparse entrypoint. every subcommand is a small function taking parsed args."""
@@ -1115,10 +1115,10 @@ import json
 import tomllib
 from pathlib import Path
 
-from evalharness.dataset import load_corpus, load_golden_set
-from evalharness.retriever import BM25Retriever
-from evalharness.runner import run_eval
-from evalharness.snapshot import check_gates, diff_runs
+from retrieval_eval.dataset import load_corpus, load_golden_set
+from retrieval_eval.retriever import BM25Retriever
+from retrieval_eval.runner import run_eval
+from retrieval_eval.snapshot import check_gates, diff_runs
 
 
 def _load_json(path: str) -> dict:
@@ -1164,7 +1164,7 @@ def _cmd_gate(args) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="evalharness")
+    parser = argparse.ArgumentParser(prog="retrieval-eval")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p = sub.add_parser("run", help="evaluate a retriever against a golden set")
@@ -1184,7 +1184,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("gate", help="fail (exit 1) if the run regresses past thresholds")
     p.add_argument("baseline")
     p.add_argument("run")
-    p.add_argument("--config", default="evalharness.toml")
+    p.add_argument("--config", default="retrieval-eval.toml")
     p.set_defaults(fn=_cmd_gate)
 
     args = parser.parse_args(argv)
@@ -1203,7 +1203,7 @@ Expected: all PASS
 - [ ] **Step 5: Commit**
 
 ```powershell
-git add evalharness/cli.py tests/test_cli.py; git commit -m "feat: cli with run, diff, and gate commands"
+git add retrieval_eval/cli.py tests/test_cli.py; git commit -m "feat: cli with run, diff, and gate commands"
 ```
 
 ---
@@ -1211,8 +1211,8 @@ git add evalharness/cli.py tests/test_cli.py; git commit -m "feat: cli with run,
 ### Task 8: SciFact benchmark support
 
 **Files:**
-- Create: `evalharness/beir.py`
-- Modify: `evalharness/cli.py` (add `fetch-scifact`)
+- Create: `retrieval_eval/beir.py`
+- Modify: `retrieval_eval/cli.py` (add `fetch-scifact`)
 - Test: `tests/test_beir.py`
 
 **Interfaces:**
@@ -1220,7 +1220,7 @@ git add evalharness/cli.py tests/test_cli.py; git commit -m "feat: cli with run,
   - `convert_beir(beir_dir: Path, split: str = "test") -> tuple[dict[str, str], list[GoldenExample]]`
   - `fetch(url: str, dest_dir: Path) -> Path` (download + extract a beir zip, cached)
   - `SCIFACT_URL: str`
-  - CLI: `evalharness fetch-scifact --out data/scifact` writing `corpus.jsonl` and `golden.jsonl` in our formats
+  - CLI: `retrieval-eval fetch-scifact --out data/scifact` writing `corpus.jsonl` and `golden.jsonl` in our formats
 
 - [ ] **Step 1: Write the failing tests (fixture-based, no network)**
 
@@ -1231,7 +1231,7 @@ from pathlib import Path
 
 import pytest
 
-from evalharness.beir import convert_beir
+from retrieval_eval.beir import convert_beir
 
 BEIR_CORPUS = [
     {"_id": "c1", "title": "tides", "text": "tides are caused by the moon"},
@@ -1281,9 +1281,9 @@ def test_convert_stamps_benchmark_provenance(beir_dir):
 - [ ] **Step 2: Run tests to verify they fail**
 
 Run: `.venv/Scripts/python.exe -m pytest tests/test_beir.py -v`
-Expected: FAIL with `ModuleNotFoundError: No module named 'evalharness.beir'`
+Expected: FAIL with `ModuleNotFoundError: No module named 'retrieval_eval.beir'`
 
-- [ ] **Step 3: Implement `evalharness/beir.py`**
+- [ ] **Step 3: Implement `retrieval_eval/beir.py`**
 
 ```python
 """download and convert beir-format benchmarks (scifact for v1)."""
@@ -1294,7 +1294,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-from evalharness.dataset import GoldenExample, Provenance
+from retrieval_eval.dataset import GoldenExample, Provenance
 
 SCIFACT_URL = ("https://public.ukp.informatik.tu-darmstadt.de/thakur/BEIR/"
                "datasets/scifact.zip")
@@ -1353,11 +1353,11 @@ Expected: all PASS
 
 - [ ] **Step 5: Add the `fetch-scifact` subcommand**
 
-In `evalharness/cli.py`, add imports and command:
+In `retrieval_eval/cli.py`, add imports and command:
 
 ```python
-from evalharness.beir import SCIFACT_URL, convert_beir, fetch
-from evalharness.dataset import save_corpus, save_golden_set
+from retrieval_eval.beir import SCIFACT_URL, convert_beir, fetch
+from retrieval_eval.dataset import save_corpus, save_golden_set
 ```
 
 ```python
@@ -1388,9 +1388,9 @@ def test_scifact_bm25_lands_in_published_ballpark():
     # beir paper reports bm25 (elasticsearch, multifield) ndcg@10 = 0.665 on
     # scifact. rank-bm25 with a naive tokenizer will differ; we assert the
     # ballpark and document the exact number in the readme.
-    from evalharness.beir import SCIFACT_URL, fetch
-    from evalharness.retriever import BM25Retriever
-    from evalharness.runner import run_eval
+    from retrieval_eval.beir import SCIFACT_URL, fetch
+    from retrieval_eval.retriever import BM25Retriever
+    from retrieval_eval.runner import run_eval
 
     beir_dir = fetch(SCIFACT_URL, Path("data") / "raw")
     corpus, examples = convert_beir(beir_dir)
@@ -1407,7 +1407,7 @@ Expected: PASS. Record the measured ndcg@10 for the README (task 10).
 - [ ] **Step 8: Commit**
 
 ```powershell
-git add evalharness/beir.py evalharness/cli.py tests/test_beir.py; git commit -m "feat: scifact fetch, beir conversion, and published-baseline sanity test"
+git add retrieval_eval/beir.py retrieval_eval/cli.py tests/test_beir.py; git commit -m "feat: scifact fetch, beir conversion, and published-baseline sanity test"
 ```
 
 ---
@@ -1415,15 +1415,15 @@ git add evalharness/beir.py evalharness/cli.py tests/test_beir.py; git commit -m
 ### Task 9: Self-contained HTML report
 
 **Files:**
-- Create: `evalharness/report.py`
-- Modify: `evalharness/cli.py` (add `report`)
+- Create: `retrieval_eval/report.py`
+- Modify: `retrieval_eval/cli.py` (add `report`)
 - Test: `tests/test_report.py`
 
 **Interfaces:**
 - Consumes: run dict, optional diff dict from `diff_runs`, `LOWER_IS_BETTER`.
 - Produces:
   - `render_report(run: dict, diff: dict | None = None) -> str` (full html document, zero external resources)
-  - CLI: `evalharness report RUN [--baseline BASELINE] --out report.html`
+  - CLI: `retrieval-eval report RUN [--baseline BASELINE] --out report.html`
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -1431,11 +1431,11 @@ git add evalharness/beir.py evalharness/cli.py tests/test_beir.py; git commit -m
 ```python
 from pathlib import Path
 
-from evalharness.dataset import load_corpus, load_golden_set
-from evalharness.report import render_report
-from evalharness.retriever import BM25Retriever
-from evalharness.runner import run_eval
-from evalharness.snapshot import diff_runs
+from retrieval_eval.dataset import load_corpus, load_golden_set
+from retrieval_eval.report import render_report
+from retrieval_eval.retriever import BM25Retriever
+from retrieval_eval.runner import run_eval
+from retrieval_eval.snapshot import diff_runs
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -1477,9 +1477,9 @@ def test_report_shows_regressions_when_diffed():
 - [ ] **Step 2: Run tests to verify they fail**
 
 Run: `.venv/Scripts/python.exe -m pytest tests/test_report.py -v`
-Expected: FAIL with `ModuleNotFoundError: No module named 'evalharness.report'`
+Expected: FAIL with `ModuleNotFoundError: No module named 'retrieval_eval.report'`
 
-- [ ] **Step 3: Implement `evalharness/report.py`**
+- [ ] **Step 3: Implement `retrieval_eval/report.py`**
 
 ```python
 """self-contained html report derived from the run json. stdlib only."""
@@ -1487,7 +1487,7 @@ from __future__ import annotations
 
 from html import escape
 
-from evalharness.metrics import LOWER_IS_BETTER
+from retrieval_eval.metrics import LOWER_IS_BETTER
 
 CSS = """
 body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 70rem;
@@ -1575,10 +1575,10 @@ def render_report(run: dict, diff: dict | None = None) -> str:
 Run: `.venv/Scripts/python.exe -m pytest tests/test_report.py -v`
 Expected: all PASS
 
-- [ ] **Step 5: Add the `report` subcommand to `evalharness/cli.py`**
+- [ ] **Step 5: Add the `report` subcommand to `retrieval_eval/cli.py`**
 
 ```python
-from evalharness.report import render_report
+from retrieval_eval.report import render_report
 ```
 
 ```python
@@ -1619,7 +1619,7 @@ Expected: all PASS
 - [ ] **Step 7: Commit**
 
 ```powershell
-git add evalharness/report.py evalharness/cli.py tests/test_report.py tests/test_cli.py; git commit -m "feat: self-contained html report with regression highlighting"
+git add retrieval_eval/report.py retrieval_eval/cli.py tests/test_report.py tests/test_cli.py; git commit -m "feat: self-contained html report with regression highlighting"
 ```
 
 ---
@@ -1636,12 +1636,12 @@ git add evalharness/report.py evalharness/cli.py tests/test_report.py tests/test
 - [ ] **Step 1: Generate and commit the baseline**
 
 ```powershell
-.venv/Scripts/evalharness.exe run --corpus tests/fixtures/mini_corpus.jsonl --dataset tests/fixtures/mini_golden.jsonl --k 5 --out baselines/mini_bm25.json
+.venv/Scripts/retrieval-eval.exe run --corpus tests/fixtures/mini_corpus.jsonl --dataset tests/fixtures/mini_golden.jsonl --k 5 --out baselines/mini_bm25.json
 ```
 
 Then verify the gate passes against itself:
 ```powershell
-.venv/Scripts/evalharness.exe gate baselines/mini_bm25.json baselines/mini_bm25.json
+.venv/Scripts/retrieval-eval.exe gate baselines/mini_bm25.json baselines/mini_bm25.json
 ```
 Expected: `all gates passed`, exit code 0.
 
@@ -1674,9 +1674,9 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -e .
-      - run: evalharness run --corpus tests/fixtures/mini_corpus.jsonl --dataset tests/fixtures/mini_golden.jsonl --k 5 --verify --out run.json
-      - run: evalharness gate baselines/mini_bm25.json run.json
-      - run: evalharness report run.json --baseline baselines/mini_bm25.json --out report.html
+      - run: retrieval-eval run --corpus tests/fixtures/mini_corpus.jsonl --dataset tests/fixtures/mini_golden.jsonl --k 5 --verify --out run.json
+      - run: retrieval-eval gate baselines/mini_bm25.json run.json
+      - run: retrieval-eval report run.json --baseline baselines/mini_bm25.json --out report.html
       - uses: actions/upload-artifact@v4
         with:
           name: eval-report
@@ -1688,7 +1688,7 @@ jobs:
 Fill in the measured scifact ndcg@10 from task 8 step 7 where marked. Content:
 
 ```markdown
-# evalharness
+# retrieval-eval
 
 A retrieval evaluation harness built the way a test-framework engineer would
 build it: deterministic, reproducible, CI-gated, with the LLM strictly as an
@@ -1717,13 +1717,13 @@ This project inverts that:
 ## Quickstart
 
     pip install -e .
-    evalharness fetch-scifact --out data/scifact
-    evalharness run --corpus data/scifact/corpus.jsonl --dataset data/scifact/golden.jsonl --out runs/scifact_bm25.json
-    evalharness report runs/scifact_bm25.json --out report.html
+    retrieval-eval fetch-scifact --out data/scifact
+    retrieval-eval run --corpus data/scifact/corpus.jsonl --dataset data/scifact/golden.jsonl --out runs/scifact_bm25.json
+    retrieval-eval report runs/scifact_bm25.json --out report.html
 
 Gate a new run against a committed baseline:
 
-    evalharness gate baselines/scifact_bm25.json runs/scifact_bm25.json
+    retrieval-eval gate baselines/scifact_bm25.json runs/scifact_bm25.json
 
 ## Validity
 
@@ -1771,15 +1771,15 @@ git add -A; git commit -m "feat: ci gate workflow, committed baseline, readme"; 
 ### Task 11: Deterministic confuser mining (Milestone 2 starts)
 
 **Files:**
-- Create: `evalharness/mining.py`
-- Modify: `evalharness/cli.py` (add `mine-confusers`)
+- Create: `retrieval_eval/mining.py`
+- Modify: `retrieval_eval/cli.py` (add `mine-confusers`)
 - Test: `tests/test_mining.py`
 
 **Interfaces:**
 - Consumes: `Retriever`, `GoldenExample`, corpus dict.
 - Produces:
   - `mine_confusers(retriever, examples, corpus, depth=20, per_query=5) -> list[dict]` where each candidate is `{"kind": "confuser", "query_id", "query", "doc_id", "snippet"}`
-  - CLI: `evalharness mine-confusers --corpus C --dataset D --out candidates.json [--depth 20] [--per-query 5]`
+  - CLI: `retrieval-eval mine-confusers --corpus C --dataset D --out candidates.json [--depth 20] [--per-query 5]`
 - Candidates are *proposals only*; task 12's review queue admits them.
 
 - [ ] **Step 1: Write the failing tests**
@@ -1788,9 +1788,9 @@ git add -A; git commit -m "feat: ci gate workflow, committed baseline, readme"; 
 ```python
 from pathlib import Path
 
-from evalharness.dataset import load_corpus, load_golden_set
-from evalharness.mining import mine_confusers
-from evalharness.retriever import BM25Retriever
+from retrieval_eval.dataset import load_corpus, load_golden_set
+from retrieval_eval.mining import mine_confusers
+from retrieval_eval.retriever import BM25Retriever
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -1836,17 +1836,17 @@ def test_candidate_shape():
 - [ ] **Step 2: Run tests to verify they fail**
 
 Run: `.venv/Scripts/python.exe -m pytest tests/test_mining.py -v`
-Expected: FAIL with `ModuleNotFoundError: No module named 'evalharness.mining'`
+Expected: FAIL with `ModuleNotFoundError: No module named 'retrieval_eval.mining'`
 
-- [ ] **Step 3: Implement `evalharness/mining.py`**
+- [ ] **Step 3: Implement `retrieval_eval/mining.py`**
 
 ```python
 """deterministic confuser mining: high-ranking non-gold docs are the natural
 hard negatives. no llm involved; the review queue decides what gets admitted."""
 from __future__ import annotations
 
-from evalharness.dataset import GoldenExample
-from evalharness.retriever import Retriever
+from retrieval_eval.dataset import GoldenExample
+from retrieval_eval.retriever import Retriever
 
 
 def mine_confusers(retriever: Retriever, examples: list[GoldenExample],
@@ -1870,9 +1870,9 @@ def mine_confusers(retriever: Retriever, examples: list[GoldenExample],
 
 - [ ] **Step 4: Add the CLI subcommand**
 
-In `evalharness/cli.py`:
+In `retrieval_eval/cli.py`:
 ```python
-from evalharness.mining import mine_confusers
+from retrieval_eval.mining import mine_confusers
 ```
 
 ```python
@@ -1906,7 +1906,7 @@ Expected: all PASS
 - [ ] **Step 6: Commit**
 
 ```powershell
-git add evalharness/mining.py evalharness/cli.py tests/test_mining.py; git commit -m "feat: deterministic confuser mining"
+git add retrieval_eval/mining.py retrieval_eval/cli.py tests/test_mining.py; git commit -m "feat: deterministic confuser mining"
 ```
 
 ---
@@ -1914,15 +1914,15 @@ git add evalharness/mining.py evalharness/cli.py tests/test_mining.py; git commi
 ### Task 12: Human review queue
 
 **Files:**
-- Create: `evalharness/review.py`
-- Modify: `evalharness/cli.py` (add `review`)
+- Create: `retrieval_eval/review.py`
+- Modify: `retrieval_eval/cli.py` (add `review`)
 - Test: `tests/test_review.py`
 
 **Interfaces:**
 - Consumes: candidate dicts (kind `"confuser"` from task 11, kind `"question"` from task 13), golden set.
 - Produces:
   - `review_candidates(candidates, examples, reviewer, today, ask=input, say=print) -> list[GoldenExample]` where `ask` returns `"y"`, `"n"`, or `"q"`; approved confusers are appended to their example with `reviewed_by`/`reviewed_at` stamped; approved questions become new examples (question candidates carry `query_id`, `query`, `query_type`, `gold_doc_id`, `created_by`)
-  - CLI: `evalharness review --candidates FILE --dataset D --reviewer NAME`
+  - CLI: `retrieval-eval review --candidates FILE --dataset D --reviewer NAME`
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -1930,8 +1930,8 @@ git add evalharness/mining.py evalharness/cli.py tests/test_mining.py; git commi
 ```python
 from pathlib import Path
 
-from evalharness.dataset import load_golden_set
-from evalharness.review import review_candidates
+from retrieval_eval.dataset import load_golden_set
+from retrieval_eval.review import review_candidates
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -1990,9 +1990,9 @@ def test_quit_stops_early():
 - [ ] **Step 2: Run tests to verify they fail**
 
 Run: `.venv/Scripts/python.exe -m pytest tests/test_review.py -v`
-Expected: FAIL with `ModuleNotFoundError: No module named 'evalharness.review'`
+Expected: FAIL with `ModuleNotFoundError: No module named 'retrieval_eval.review'`
 
-- [ ] **Step 3: Implement `evalharness/review.py`**
+- [ ] **Step 3: Implement `retrieval_eval/review.py`**
 
 ```python
 """human review queue. nothing enters the golden set without a person
@@ -2001,7 +2001,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from evalharness.dataset import GoldenExample, Provenance, validate_example
+from retrieval_eval.dataset import GoldenExample, Provenance, validate_example
 
 
 def review_candidates(candidates: list[dict], examples: list[GoldenExample],
@@ -2044,11 +2044,11 @@ def review_candidates(candidates: list[dict], examples: list[GoldenExample],
 
 - [ ] **Step 4: Add the CLI subcommand**
 
-In `evalharness/cli.py`:
+In `retrieval_eval/cli.py`:
 ```python
 from datetime import date
 
-from evalharness.review import review_candidates
+from retrieval_eval.review import review_candidates
 ```
 
 ```python
@@ -2080,7 +2080,7 @@ Expected: all PASS
 - [ ] **Step 6: Commit**
 
 ```powershell
-git add evalharness/review.py evalharness/cli.py tests/test_review.py; git commit -m "feat: human review queue with provenance stamping"
+git add retrieval_eval/review.py retrieval_eval/cli.py tests/test_review.py; git commit -m "feat: human review queue with provenance stamping"
 ```
 
 ---
@@ -2088,8 +2088,8 @@ git add evalharness/review.py evalharness/cli.py tests/test_review.py; git commi
 ### Task 13: LLM question generation
 
 **Files:**
-- Create: `evalharness/llm.py`, `evalharness/genq.py`
-- Modify: `evalharness/cli.py` (add `genq`)
+- Create: `retrieval_eval/llm.py`, `retrieval_eval/genq.py`
+- Modify: `retrieval_eval/cli.py` (add `genq`)
 - Test: `tests/test_genq.py`
 
 **Interfaces:**
@@ -2098,7 +2098,7 @@ git add evalharness/review.py evalharness/cli.py tests/test_review.py; git commi
   - `llm.extract_json(text: str) -> str` (first `{` to last `}`)
   - `llm.anthropic_complete(model: str) -> Callable[[str], str]` (imports `anthropic` lazily; raises a clear error if the extra is not installed)
   - `genq.generate_questions(corpus, n, seed, complete, model) -> list[dict]` returning question candidates: `{"kind": "question", "query_id": "llm-<doc_id>", "query", "query_type", "gold_doc_id", "created_by": model}`
-  - CLI: `evalharness genq --corpus C --n 20 --seed 7 --out candidates.json [--model claude-sonnet-5]`
+  - CLI: `retrieval-eval genq --corpus C --n 20 --seed 7 --out candidates.json [--model claude-sonnet-5]`
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -2108,8 +2108,8 @@ import json
 
 import pytest
 
-from evalharness.genq import generate_questions
-from evalharness.llm import extract_json
+from retrieval_eval.genq import generate_questions
+from retrieval_eval.llm import extract_json
 
 CORPUS = {"d1": "the moon orbits the earth", "d2": "octopuses have three hearts",
           "d3": "mars is the fourth planet"}
@@ -2154,9 +2154,9 @@ def test_n_larger_than_corpus_is_safe():
 - [ ] **Step 2: Run tests to verify they fail**
 
 Run: `.venv/Scripts/python.exe -m pytest tests/test_genq.py -v`
-Expected: FAIL with `ModuleNotFoundError: No module named 'evalharness.genq'`
+Expected: FAIL with `ModuleNotFoundError: No module named 'retrieval_eval.genq'`
 
-- [ ] **Step 3: Implement `evalharness/llm.py`**
+- [ ] **Step 3: Implement `retrieval_eval/llm.py`**
 
 ```python
 """the single llm boundary. everything llm-shaped goes through a
@@ -2179,7 +2179,7 @@ def anthropic_complete(model: str) -> Callable[[str], str]:
         import anthropic
     except ImportError as exc:
         raise RuntimeError(
-            "llm features need the optional extra: pip install evalharness[llm]"
+            "llm features need the optional extra: pip install retrieval-eval[llm]"
         ) from exc
     client = anthropic.Anthropic()
 
@@ -2192,7 +2192,7 @@ def anthropic_complete(model: str) -> Callable[[str], str]:
     return complete
 ```
 
-- [ ] **Step 4: Implement `evalharness/genq.py`**
+- [ ] **Step 4: Implement `retrieval_eval/genq.py`**
 
 ```python
 """llm-assisted question generation. output is candidates only; nothing
@@ -2203,7 +2203,7 @@ import json
 import random
 from typing import Callable
 
-from evalharness.llm import extract_json
+from retrieval_eval.llm import extract_json
 
 GENQ_PROMPT = """you are helping build a retrieval evaluation golden set.
 read the document below and write one natural question that this document
@@ -2240,10 +2240,10 @@ def generate_questions(corpus: dict[str, str], n: int, seed: int,
 
 - [ ] **Step 5: Add the CLI subcommand**
 
-In `evalharness/cli.py`:
+In `retrieval_eval/cli.py`:
 ```python
-from evalharness.genq import generate_questions
-from evalharness.llm import anthropic_complete
+from retrieval_eval.genq import generate_questions
+from retrieval_eval.llm import anthropic_complete
 ```
 
 ```python
@@ -2255,7 +2255,7 @@ def _cmd_genq(args) -> int:
     Path(args.out).write_text(json.dumps(candidates, indent=2, sort_keys=True),
                               encoding="utf-8")
     print(f"wrote {len(candidates)} question candidates to {args.out}")
-    print("run `evalharness review` to approve them into the golden set")
+    print("run `retrieval-eval review` to approve them into the golden set")
     return 0
 ```
 
@@ -2279,7 +2279,7 @@ Note: the first real `genq` run costs API money. Per working preferences, do not
 - [ ] **Step 7: Commit**
 
 ```powershell
-git add evalharness/llm.py evalharness/genq.py evalharness/cli.py tests/test_genq.py; git commit -m "feat: llm question generation behind the review queue"
+git add retrieval_eval/llm.py retrieval_eval/genq.py retrieval_eval/cli.py tests/test_genq.py; git commit -m "feat: llm question generation behind the review queue"
 ```
 
 ---
@@ -2287,8 +2287,8 @@ git add evalharness/llm.py evalharness/genq.py evalharness/cli.py tests/test_gen
 ### Task 14: LLM audit pass
 
 **Files:**
-- Create: `evalharness/audit.py`
-- Modify: `evalharness/cli.py` (add `audit`), `README.md` (golden-set tooling section)
+- Create: `retrieval_eval/audit.py`
+- Modify: `retrieval_eval/cli.py` (add `audit`), `README.md` (golden-set tooling section)
 - Test: `tests/test_audit.py`
 
 **Interfaces:**
@@ -2296,7 +2296,7 @@ git add evalharness/llm.py evalharness/genq.py evalharness/cli.py tests/test_gen
 - Produces:
   - `find_suspects(run, rank_threshold=5) -> list[dict]` (per_query rows where gold is missing or ranks worse than threshold)
   - `audit_run(run, examples, corpus, complete, model, rank_threshold=5) -> list[dict]` returning verdicts `{"query_id", "gold_rank", "gold_label_suspect": bool, "retrieval_defensible": bool, "note": str, "auditor": model}`
-  - CLI: `evalharness audit RUN --corpus C --dataset D --out audit.json [--model claude-sonnet-5] [--rank-threshold 5]`
+  - CLI: `retrieval-eval audit RUN --corpus C --dataset D --out audit.json [--model claude-sonnet-5] [--rank-threshold 5]`
 - Hard rule enforced by construction: this module never writes to run files or golden sets. It emits a separate `audit.json` for human eyes.
 
 - [ ] **Step 1: Write the failing tests**
@@ -2306,10 +2306,10 @@ git add evalharness/llm.py evalharness/genq.py evalharness/cli.py tests/test_gen
 import json
 from pathlib import Path
 
-from evalharness.audit import audit_run, find_suspects
-from evalharness.dataset import load_corpus, load_golden_set
-from evalharness.retriever import BM25Retriever
-from evalharness.runner import run_eval
+from retrieval_eval.audit import audit_run, find_suspects
+from retrieval_eval.dataset import load_corpus, load_golden_set
+from retrieval_eval.retriever import BM25Retriever
+from retrieval_eval.runner import run_eval
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -2367,9 +2367,9 @@ def test_audit_with_no_suspects_makes_no_llm_calls():
 - [ ] **Step 2: Run tests to verify they fail**
 
 Run: `.venv/Scripts/python.exe -m pytest tests/test_audit.py -v`
-Expected: FAIL with `ModuleNotFoundError: No module named 'evalharness.audit'`
+Expected: FAIL with `ModuleNotFoundError: No module named 'retrieval_eval.audit'`
 
-- [ ] **Step 3: Implement `evalharness/audit.py`**
+- [ ] **Step 3: Implement `retrieval_eval/audit.py`**
 
 ```python
 """llm audit pass. reads a completed run and flags things a human should
@@ -2380,8 +2380,8 @@ from __future__ import annotations
 import json
 from typing import Callable
 
-from evalharness.dataset import GoldenExample
-from evalharness.llm import extract_json
+from retrieval_eval.dataset import GoldenExample
+from retrieval_eval.llm import extract_json
 
 AUDIT_PROMPT = """you are auditing one result from a retrieval evaluation.
 you do not score anything; you flag issues for a human to re-check.
@@ -2436,9 +2436,9 @@ def audit_run(run: dict, examples: list[GoldenExample], corpus: dict[str, str],
 
 - [ ] **Step 4: Add the CLI subcommand**
 
-In `evalharness/cli.py`:
+In `retrieval_eval/cli.py`:
 ```python
-from evalharness.audit import audit_run
+from retrieval_eval.audit import audit_run
 ```
 
 ```python
@@ -2474,16 +2474,16 @@ Append to `README.md`:
 ## Building a golden set from your own corpus
 
     # 1. propose hard negatives deterministically (no llm)
-    evalharness mine-confusers --corpus corpus.jsonl --dataset golden.jsonl --out candidates.json
+    retrieval-eval mine-confusers --corpus corpus.jsonl --dataset golden.jsonl --out candidates.json
 
     # 2. optionally bootstrap questions with an llm (candidates only)
-    evalharness genq --corpus corpus.jsonl --n 20 --seed 7 --out qcandidates.json
+    retrieval-eval genq --corpus corpus.jsonl --n 20 --seed 7 --out qcandidates.json
 
     # 3. nothing enters the set without human approval
-    evalharness review --candidates candidates.json --dataset golden.jsonl --reviewer you
+    retrieval-eval review --candidates candidates.json --dataset golden.jsonl --reviewer you
 
     # 4. after a run, let the llm flag suspect labels for re-review
-    evalharness audit runs/run.json --corpus corpus.jsonl --dataset golden.jsonl
+    retrieval-eval audit runs/run.json --corpus corpus.jsonl --dataset golden.jsonl
 
 The audit writes a separate audit.json and cannot touch scores: pull the LLM
 out entirely and every number this tool produces is unchanged.

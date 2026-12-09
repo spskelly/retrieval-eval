@@ -156,8 +156,8 @@ level up: the model can point, but it cannot silently rewrite the ground truth.
 
 ## Reproducing this
 
-    evalharness run --corpus data/scifact/corpus.jsonl --dataset data/scifact/golden.jsonl --k 10 --out runs/scifact_bm25.json
-    evalharness audit runs/scifact_bm25.json --corpus data/scifact/corpus.jsonl --dataset data/scifact/golden.jsonl --out data/audit.json
+    retrieval-eval run --corpus data/scifact/corpus.jsonl --dataset data/scifact/golden.jsonl --k 10 --out runs/scifact_bm25.json
+    retrieval-eval audit runs/scifact_bm25.json --corpus data/scifact/corpus.jsonl --dataset data/scifact/golden.jsonl --out data/audit.json
 
 The `run` step is fully deterministic and free. The `audit` step calls an LLM
 (74 calls for this run) and is the only part that costs money or varies between

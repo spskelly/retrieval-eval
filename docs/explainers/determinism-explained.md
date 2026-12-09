@@ -4,7 +4,7 @@ Written 2026-07-30, closing the explainer series (pipeline, statistics,
 metrics, labels, dense retrieval, and now the thesis that binds them). The
 project's one-line identity is "evals as regression tests, not vibes"; this
 doc is what that costs and buys mechanically. Implementation:
-`evalharness/snapshot.py` plus conventions spread across every module.
+`retrieval_eval/snapshot.py` plus conventions spread across every module.
 
 ## The claim being defended
 

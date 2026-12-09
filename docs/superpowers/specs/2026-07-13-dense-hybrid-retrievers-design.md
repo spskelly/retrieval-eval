@@ -111,7 +111,7 @@ The only OpenAI consumer, behind an optional `[dense]` extra (installs the
 openai client; no torch).
 
 ```
-evalharness embed --corpus C --queries GOLDEN --out data/scifact/embeddings \
+retrieval-eval embed --corpus C --queries GOLDEN --out data/scifact/embeddings \
     [--model text-embedding-3-small]
 ```
 
@@ -139,7 +139,7 @@ evalharness embed --corpus C --queries GOLDEN --out data/scifact/embeddings \
 ### `compare` CLI subcommand + `render_comparison`
 
 ```
-evalharness compare bm25.json dense256.json dense768.json hybrid.json --out compare.html
+retrieval-eval compare bm25.json dense256.json dense768.json hybrid.json --out compare.html
 ```
 
 - Loads N run files, refuses if their `dataset_sha` values differ (incomparable).
@@ -206,13 +206,13 @@ One command sequence a reviewer can run key-free (dense shown at three
 dimensions plus hybrid, to exercise both comparison axes):
 
 ```
-evalharness fetch-scifact --out data/scifact
-evalharness run --retriever bm25   --corpus data/scifact/corpus.jsonl --dataset data/scifact/golden.jsonl --out runs/bm25.json
-evalharness run --retriever dense  --dim 256  --embeddings data/scifact/embeddings --corpus data/scifact/corpus.jsonl --dataset data/scifact/golden.jsonl --out runs/dense256.json
-evalharness run --retriever dense  --dim 768  --embeddings data/scifact/embeddings --corpus data/scifact/corpus.jsonl --dataset data/scifact/golden.jsonl --out runs/dense768.json
-evalharness run --retriever dense  --dim 1536 --embeddings data/scifact/embeddings --corpus data/scifact/corpus.jsonl --dataset data/scifact/golden.jsonl --out runs/dense1536.json
-evalharness run --retriever hybrid --dim 1536 --embeddings data/scifact/embeddings --corpus data/scifact/corpus.jsonl --dataset data/scifact/golden.jsonl --out runs/hybrid.json
-evalharness compare runs/bm25.json runs/dense256.json runs/dense768.json runs/dense1536.json runs/hybrid.json --out compare.html
+retrieval-eval fetch-scifact --out data/scifact
+retrieval-eval run --retriever bm25   --corpus data/scifact/corpus.jsonl --dataset data/scifact/golden.jsonl --out runs/bm25.json
+retrieval-eval run --retriever dense  --dim 256  --embeddings data/scifact/embeddings --corpus data/scifact/corpus.jsonl --dataset data/scifact/golden.jsonl --out runs/dense256.json
+retrieval-eval run --retriever dense  --dim 768  --embeddings data/scifact/embeddings --corpus data/scifact/corpus.jsonl --dataset data/scifact/golden.jsonl --out runs/dense768.json
+retrieval-eval run --retriever dense  --dim 1536 --embeddings data/scifact/embeddings --corpus data/scifact/corpus.jsonl --dataset data/scifact/golden.jsonl --out runs/dense1536.json
+retrieval-eval run --retriever hybrid --dim 1536 --embeddings data/scifact/embeddings --corpus data/scifact/corpus.jsonl --dataset data/scifact/golden.jsonl --out runs/hybrid.json
+retrieval-eval compare runs/bm25.json runs/dense256.json runs/dense768.json runs/dense1536.json runs/hybrid.json --out compare.html
 ```
 
 The result is one screenshot with two stories: how retrieval quality moves with

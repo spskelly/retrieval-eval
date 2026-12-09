@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from evalharness.dataset import GoldenExample, Provenance, validate_example
+from retrieval_eval.dataset import GoldenExample, Provenance, validate_example
 
 
 def label_candidates(verdicts: list[dict]) -> list[dict]:

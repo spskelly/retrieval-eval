@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from evalharness.beir import convert_beir
+from retrieval_eval.beir import convert_beir
 
 BEIR_CORPUS = [
     {"_id": "c1", "title": "tides", "text": "tides are caused by the moon"},
@@ -55,9 +55,9 @@ def test_scifact_bm25_lands_in_published_ballpark():
     # beir paper reports bm25 (elasticsearch, multifield) ndcg@10 = 0.665 on
     # scifact. rank-bm25 with a naive tokenizer will differ; we assert the
     # ballpark and document the exact number in the readme.
-    from evalharness.beir import SCIFACT_URL, fetch
-    from evalharness.retriever import BM25Retriever
-    from evalharness.runner import run_eval
+    from retrieval_eval.beir import SCIFACT_URL, fetch
+    from retrieval_eval.retriever import BM25Retriever
+    from retrieval_eval.runner import run_eval
 
     beir_dir = fetch(SCIFACT_URL, Path("data") / "raw")
     corpus, examples = convert_beir(beir_dir)

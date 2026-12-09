@@ -9,7 +9,7 @@ from typing import Callable
 
 import numpy as np
 
-from evalharness.dense import EmbeddingCache, text_sha
+from retrieval_eval.dense import EmbeddingCache, text_sha
 
 
 def build_cache(texts: list[str],

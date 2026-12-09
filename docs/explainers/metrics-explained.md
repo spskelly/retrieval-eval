@@ -2,7 +2,7 @@
 
 Written 2026-07-30. Companion to `docs/explainers/reranker-explained.md` (the pipeline)
 and `docs/explainers/eval-corpus-philosophy.md` (the statistics of comparing runs).
-Everything here describes `evalharness/metrics.py`; when in doubt, that file
+Everything here describes `retrieval_eval/metrics.py`; when in doubt, that file
 is 73 lines and is the truth.
 
 A metric here is a pure function `(ranking, example) -> float or None`:

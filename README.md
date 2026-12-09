@@ -29,16 +29,16 @@ This project inverts that:
     git clone https://github.com/spskelly/retrieval-eval.git
     cd retrieval-eval
     pip install -e .
-    evalharness fetch-scifact --out data/scifact
-    evalharness run --corpus data/scifact/corpus.jsonl --dataset data/scifact/golden.jsonl --out runs/scifact_bm25.json
-    evalharness report runs/scifact_bm25.json --out report.html
+    retrieval-eval fetch-scifact --out data/scifact
+    retrieval-eval run --corpus data/scifact/corpus.jsonl --dataset data/scifact/golden.jsonl --out runs/scifact_bm25.json
+    retrieval-eval report runs/scifact_bm25.json --out report.html
 
-The repository is `retrieval-eval`; the Python package, import name and CLI
-command are `evalharness` (`import evalharness`, `evalharness run ...`).
+The CLI command is `retrieval-eval`; in Python the package imports as
+`retrieval_eval` (hyphens aren't valid in import names).
 
 Gate a new run against a committed baseline:
 
-    evalharness gate baselines/scifact_bm25.json runs/scifact_bm25.json
+    retrieval-eval gate baselines/scifact_bm25.json runs/scifact_bm25.json
 
 ## Comparing retrievers
 
@@ -52,19 +52,19 @@ commits two embedding caches, `data/scifact/embeddings.*`
 dimension from either at load time (Matryoshka truncate + renormalize), so
 the quality-vs-size tradeoff is measured, not asserted.
 
-    evalharness fetch-scifact --out data/scifact
-    evalharness run --retriever bm25   --corpus data/scifact/corpus.jsonl --dataset data/scifact/golden.jsonl --out runs/bm25.json
-    evalharness run --retriever dense  --dim 256  --embeddings data/scifact/embeddings --corpus data/scifact/corpus.jsonl --dataset data/scifact/golden.jsonl --out runs/dense256.json
-    evalharness run --retriever dense  --dim 768  --embeddings data/scifact/embeddings --corpus data/scifact/corpus.jsonl --dataset data/scifact/golden.jsonl --out runs/dense768.json
-    evalharness run --retriever dense  --dim 1536 --embeddings data/scifact/embeddings --corpus data/scifact/corpus.jsonl --dataset data/scifact/golden.jsonl --out runs/dense1536.json
-    evalharness run --retriever hybrid --dim 1536 --embeddings data/scifact/embeddings --corpus data/scifact/corpus.jsonl --dataset data/scifact/golden.jsonl --out runs/hybrid.json
-    evalharness compare runs/bm25.json runs/dense256.json runs/dense768.json runs/dense1536.json runs/hybrid.json --out compare.html
+    retrieval-eval fetch-scifact --out data/scifact
+    retrieval-eval run --retriever bm25   --corpus data/scifact/corpus.jsonl --dataset data/scifact/golden.jsonl --out runs/bm25.json
+    retrieval-eval run --retriever dense  --dim 256  --embeddings data/scifact/embeddings --corpus data/scifact/corpus.jsonl --dataset data/scifact/golden.jsonl --out runs/dense256.json
+    retrieval-eval run --retriever dense  --dim 768  --embeddings data/scifact/embeddings --corpus data/scifact/corpus.jsonl --dataset data/scifact/golden.jsonl --out runs/dense768.json
+    retrieval-eval run --retriever dense  --dim 1536 --embeddings data/scifact/embeddings --corpus data/scifact/corpus.jsonl --dataset data/scifact/golden.jsonl --out runs/dense1536.json
+    retrieval-eval run --retriever hybrid --dim 1536 --embeddings data/scifact/embeddings --corpus data/scifact/corpus.jsonl --dataset data/scifact/golden.jsonl --out runs/hybrid.json
+    retrieval-eval compare runs/bm25.json runs/dense256.json runs/dense768.json runs/dense1536.json runs/hybrid.json --out compare.html
 
 The one-time `embed` step is how the cache was built, and how you build one
 for your own corpus (requires `pip install -e .[dense]` and `OPENAI_API_KEY`;
 nothing at eval time touches a model or the network):
 
-    evalharness embed --corpus corpus.jsonl --queries golden.jsonl --out data/mycorpus/embeddings
+    retrieval-eval embed --corpus corpus.jsonl --queries golden.jsonl --out data/mycorpus/embeddings
 
 Determinism holds for dense too: eval-time scoring is numpy over committed
 vectors, with cosine scores rounded to 6 decimals before ranking so
@@ -79,10 +79,10 @@ with no model, no key, no network. The scorer is a local cross-encoder
 (`pip install -e .[rerank]`, the only torch consumer; pinned open weights,
 so unlike an API the cache is rebuildable by anyone, forever):
 
-    evalharness rerank-score --corpus corpus.jsonl --dataset golden.jsonl \
+    retrieval-eval rerank-score --corpus corpus.jsonl --dataset golden.jsonl \
       --retriever dense --embeddings data/scifact/embeddings-3large --dim 3072 \
       --model BAAI/bge-reranker-v2-m3 --top-n 50 --out data/scifact/rerank-bge
-    evalharness run ... --rerank data/scifact/rerank-bge --rerank-top-n 20 --out runs/reranked.json
+    retrieval-eval run ... --rerank data/scifact/rerank-bge --rerank-top-n 20 --out runs/reranked.json
 
 `--rerank-alpha` blends the base and reranker orderings rank-wise (1.0 =
 pure rerank, 0.0 = pure base; 0.7 = mostly trust the reranker, base retains
@@ -188,7 +188,7 @@ small and 3-large ladders are rendered as separate comparisons rather than one
 table with duplicate column names.
 
 Rendered copies are served from the portfolio page:
-https://shawnskelly.com/projects/evalharness
+https://shawnskelly.com/projects/retrieval-eval
 
 ## Validity
 
@@ -222,16 +222,16 @@ source, and LLM-generated candidates require human review before admission.
 ## Building a golden set from your own corpus
 
     # 1. propose hard negatives deterministically (no llm)
-    evalharness mine-confusers --corpus corpus.jsonl --dataset golden.jsonl --out candidates.json
+    retrieval-eval mine-confusers --corpus corpus.jsonl --dataset golden.jsonl --out candidates.json
 
     # 2. optionally bootstrap questions with an llm (candidates only)
-    evalharness genq --corpus corpus.jsonl --n 20 --seed 7 --out qcandidates.json
+    retrieval-eval genq --corpus corpus.jsonl --n 20 --seed 7 --out qcandidates.json
 
     # 3. nothing enters the set without human approval
-    evalharness review --candidates candidates.json --dataset golden.jsonl --reviewer you
+    retrieval-eval review --candidates candidates.json --dataset golden.jsonl --reviewer you
 
     # 4. after a run, let the llm flag suspect labels for re-review
-    evalharness audit runs/run.json --corpus corpus.jsonl --dataset golden.jsonl
+    retrieval-eval audit runs/run.json --corpus corpus.jsonl --dataset golden.jsonl
 
 The audit writes a separate audit.json and cannot touch scores: pull the LLM
 out entirely and every number this tool produces is unchanged.

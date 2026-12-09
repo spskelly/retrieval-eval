@@ -2,7 +2,7 @@
 
 Written 2026-07-30. Companion to `docs/explainers/reranker-explained.md` (the stage that
 sits on top of this one) and `docs/explainers/metrics-explained.md` (how the output gets
-scored). Implementation: `evalharness/dense.py` and `embed.py`.
+scored). Implementation: `retrieval_eval/dense.py` and `embed.py`.
 
 ## What an embedding is
 
@@ -24,7 +24,7 @@ what will be asked of it.
 ## The cache: embed once, retrieve forever
 
 Embedding costs an API call per text, so it happens exactly once per model
-(`evalharness embed`, the only OpenAI consumer), and the result is committed:
+(`retrieval-eval embed`, the only OpenAI consumer), and the result is committed:
 a float16 matrix (one l2-normalized row per text) plus a sidecar mapping
 sha256(text) to row index. Content addressing by text hash means the cache
 does not care what file or dataset a text came from; if the bytes match, the

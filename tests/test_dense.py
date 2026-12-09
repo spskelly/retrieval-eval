@@ -3,7 +3,7 @@ import json
 import numpy as np
 import pytest
 
-from evalharness.dense import (DenseRetriever, EmbeddingCache, load_cache,
+from retrieval_eval.dense import (DenseRetriever, EmbeddingCache, load_cache,
                                save_cache, text_sha)
 
 

@@ -1,5 +1,5 @@
 [project]
-name = "evalharness"
+name = "retrieval-eval"
 version = "0.1.0"
 description = "deterministic retrieval evaluation harness. evals as regression tests, not vibes."
 requires-python = ">=3.11"
@@ -12,14 +12,14 @@ rerank = ["sentence-transformers>=3"]
 dev = ["pytest>=8"]
 
 [project.scripts]
-evalharness = "evalharness.cli:main"
+retrieval-eval = "retrieval_eval.cli:main"
 
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["evalharness"]
+packages = ["retrieval_eval"]
 
 [tool.pytest.ini_options]
 markers = ["slow: needs downloaded data or network; run with -m slow"]

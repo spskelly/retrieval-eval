@@ -3,7 +3,7 @@
 Written 2026-07-30. Companion to `docs/explainers/metrics-explained.md` (what gets
 computed against these labels) and `docs/explainers/eval-corpus-philosophy.md` (how the
 query pool is split and budgeted). Schema and validation live in
-`evalharness/dataset.py`.
+`retrieval_eval/dataset.py`.
 
 ## What a golden example is
 

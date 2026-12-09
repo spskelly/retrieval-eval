@@ -1,7 +1,7 @@
 import pytest
 
-from evalharness.dataset import GoldenExample, Provenance
-from evalharness.metrics import (
+from retrieval_eval.dataset import GoldenExample, Provenance
+from retrieval_eval.metrics import (
     LOWER_IS_BETTER, METRICS, confusers_above_gold, gold_rank, hit_at_k,
     mrr, ndcg_at_k,
 )

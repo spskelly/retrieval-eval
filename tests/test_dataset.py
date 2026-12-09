@@ -1,13 +1,13 @@
 def test_package_imports():
-    import evalharness
-    assert evalharness.__version__ == "0.1.0"
+    import retrieval_eval
+    assert retrieval_eval.__version__ == "0.1.0"
 
 
 import json
 
 import pytest
 
-from evalharness.dataset import (
+from retrieval_eval.dataset import (
     GoldenExample, Provenance, dataset_sha, load_corpus, load_golden_set,
     save_corpus, save_golden_set, validate_example,
 )

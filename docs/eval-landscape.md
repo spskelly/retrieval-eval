@@ -1,4 +1,4 @@
-# Where evalharness sits in the eval tool landscape
+# Where retrieval-eval sits in the eval tool landscape
 
 Written 2026-07-31. Compares what this project currently is against the
 popular evaluation tools it is most often measured against (Ragas,
@@ -9,7 +9,7 @@ material; tool details drift, philosophies mostly do not.
 ## The one-sentence difference
 
 Mainstream eval tools use an LLM judge to score outputs so that no labeled
-dataset is required; evalharness uses expert labels to score retrieval so
+dataset is required; retrieval-eval uses expert labels to score retrieval so
 that no LLM is required. Each choice buys the opposite thing: they optimize
 for zero-setup breadth, this optimizes for reproducible depth.
 
@@ -30,7 +30,7 @@ which is genuinely the closest philosophical neighbor (evals as tests). The
 scoring inside those tests is still predominantly LLM-judged (G-Eval,
 RAG-triad style metrics), so the assertion layer is deterministic but the
 measurement layer is not: a "test" can flip verdicts without any code
-change. evalharness's gate is the same idea with a pure-function
+change. retrieval-eval's gate is the same idea with a pure-function
 measurement layer underneath, which is what makes a red build mean
 something.
 
@@ -64,7 +64,7 @@ one.
 
 ## Dimension by dimension
 
-| dimension | mainstream (Ragas/DeepEval/TruLens/platforms) | evalharness |
+| dimension | mainstream (Ragas/DeepEval/TruLens/platforms) | retrieval-eval |
 |---|---|---|
 | scope | full RAG + agents (retrieval, generation, tracing) | retrieval only, on purpose |
 | scoring | LLM judge per example | pure functions over expert labels |
@@ -80,7 +80,7 @@ one.
 
 ## What the mainstream does that this deliberately does not
 
-Honesty about the trade: evalharness does not evaluate generation
+Honesty about the trade: retrieval-eval does not evaluate generation
 (faithfulness, hallucination, answer quality), does not trace or monitor a
 production app, has no hosted UI or team workspace, does not red-team, and
 cannot give you a number on an unlabeled corpus in ten minutes the way
@@ -126,7 +126,7 @@ Use Ragas (or a platform) when you have no labels, need generation quality
 measured, or want a first signal this week. Use DeepEval when the pytest
 ergonomics fit and judge drift is an acceptable cost for breadth. Use a
 platform when the team needs shared dashboards and production traces. Use
-evalharness (or build its pattern) when retrieval quality is the question,
+retrieval-eval (or build its pattern) when retrieval quality is the question,
 labels exist or are worth building, numbers must survive audits, machines,
 and months, and eval spend should be one-time rather than per-run: the
 regression-testing posture, which is the niche the mainstream's

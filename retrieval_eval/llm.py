@@ -18,7 +18,7 @@ def anthropic_complete(model: str) -> Callable[[str], str]:
         import anthropic
     except ImportError as exc:
         raise RuntimeError(
-            "llm features need the optional extra: pip install evalharness[llm]"
+            "llm features need the optional extra: pip install retrieval-eval[llm]"
         ) from exc
     client = anthropic.Anthropic()
 

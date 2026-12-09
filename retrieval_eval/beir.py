@@ -6,7 +6,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-from evalharness.dataset import GoldenExample, Provenance
+from retrieval_eval.dataset import GoldenExample, Provenance
 
 SCIFACT_URL = ("https://public.ukp.informatik.tu-darmstadt.de/thakur/BEIR/"
                "datasets/scifact.zip")

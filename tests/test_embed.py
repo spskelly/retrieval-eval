@@ -3,8 +3,8 @@ from pathlib import Path
 
 import numpy as np
 
-from evalharness.dense import load_cache, text_sha
-from evalharness.embed import build_cache
+from retrieval_eval.dense import load_cache, text_sha
+from retrieval_eval.embed import build_cache
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -73,7 +73,7 @@ def test_build_cache_extend_rejects_model_mismatch():
 
 
 def test_embed_cli_reuses_existing_cache(tmp_path, monkeypatch):
-    import evalharness.cli as cli
+    import retrieval_eval.cli as cli
     calls = []
 
     def counting(model):
@@ -99,7 +99,7 @@ def test_embed_cli_reuses_existing_cache(tmp_path, monkeypatch):
 
 
 def test_embed_cli_writes_all_three_files(tmp_path, monkeypatch):
-    import evalharness.cli as cli
+    import retrieval_eval.cli as cli
     monkeypatch.setattr(cli, "openai_embed_fn", lambda model: fake_embed)
     out = tmp_path / "emb"
     code = cli.main(["embed",
@@ -114,7 +114,7 @@ def test_embed_cli_writes_all_three_files(tmp_path, monkeypatch):
     assert manifest["n_docs"] > 0 and manifest["n_queries"] > 0
     assert "embedded_on" in manifest and "dataset_sha" in manifest
     # every corpus doc and every query is resolvable in the cache
-    from evalharness.dataset import load_corpus, load_golden_set
+    from retrieval_eval.dataset import load_corpus, load_golden_set
     for text in load_corpus(FIXTURES / "mini_corpus.jsonl").values():
         assert text_sha(text) in cache.hashes
     for ex in load_golden_set(FIXTURES / "mini_golden.jsonl"):

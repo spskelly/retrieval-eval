@@ -2,8 +2,8 @@ import json
 
 import pytest
 
-from evalharness.genq import generate_questions
-from evalharness.llm import extract_json
+from retrieval_eval.genq import generate_questions
+from retrieval_eval.llm import extract_json
 
 CORPUS = {"d1": "the moon orbits the earth", "d2": "octopuses have three hearts",
           "d3": "mars is the fourth planet"}

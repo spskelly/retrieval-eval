@@ -1,7 +1,7 @@
 from pathlib import Path
 
-from evalharness.dataset import load_golden_set
-from evalharness.review import label_candidates, review_candidates
+from retrieval_eval.dataset import load_golden_set
+from retrieval_eval.review import label_candidates, review_candidates
 
 FIXTURES = Path(__file__).parent / "fixtures"
 

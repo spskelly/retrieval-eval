@@ -1,6 +1,6 @@
 # Two days of retrieval tuning: a narrative account
 
-This is the story of a two-day tuning campaign run with evalharness, this
+This is the story of a two-day tuning campaign run with retrieval-eval, this
 repo's deterministic retrieval evaluation harness, written for a reader who
 is technically curious but has never worked in information retrieval; every
 piece of jargon gets explained on first use. The short version: over two

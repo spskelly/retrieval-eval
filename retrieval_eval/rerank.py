@@ -12,8 +12,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from evalharness.dense import text_sha
-from evalharness.retriever import Retriever
+from retrieval_eval.dense import text_sha
+from retrieval_eval.retriever import Retriever
 
 
 def pair_key(query: str, doc: str) -> str:
@@ -162,7 +162,7 @@ class RerankedRetriever:
         if key not in self._cache.scores:
             raise KeyError(
                 f"no cached rerank score for pair (query sha {query_sha[:12]}, "
-                f"doc {doc_id}); run `evalharness rerank-score` with the same "
+                f"doc {doc_id}); run `retrieval-eval rerank-score` with the same "
                 "base retriever and top-n to extend the cache")
         return self._cache.scores[key]
 

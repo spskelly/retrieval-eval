@@ -6,9 +6,9 @@ produce a byte-identical record.
 """
 from __future__ import annotations
 
-from evalharness.dataset import GoldenExample, dataset_sha
-from evalharness.metrics import METRICS
-from evalharness.retriever import Retriever
+from retrieval_eval.dataset import GoldenExample, dataset_sha
+from retrieval_eval.metrics import METRICS
+from retrieval_eval.retriever import Retriever
 
 
 def _aggregate(rows: list[dict]) -> dict:

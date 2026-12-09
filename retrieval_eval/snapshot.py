@@ -5,7 +5,7 @@ allowed worsening; direction comes from metrics.LOWER_IS_BETTER.
 """
 from __future__ import annotations
 
-from evalharness.metrics import LOWER_IS_BETTER
+from retrieval_eval.metrics import LOWER_IS_BETTER
 
 
 def diff_runs(baseline: dict, run: dict) -> dict:

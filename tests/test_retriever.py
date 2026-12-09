@@ -1,4 +1,4 @@
-from evalharness.retriever import BM25Retriever, HybridRetriever, tokenize
+from retrieval_eval.retriever import BM25Retriever, HybridRetriever, tokenize
 
 CORPUS = {
     "d1": "the moon orbits the earth every 27 days",

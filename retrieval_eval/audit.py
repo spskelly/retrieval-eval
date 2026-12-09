@@ -6,8 +6,8 @@ from __future__ import annotations
 import json
 from typing import Callable
 
-from evalharness.dataset import GoldenExample
-from evalharness.llm import extract_json
+from retrieval_eval.dataset import GoldenExample
+from retrieval_eval.llm import extract_json
 
 AUDIT_PROMPT = """you are auditing one result from a retrieval evaluation.
 you do not score anything; you flag issues for a human to re-check.

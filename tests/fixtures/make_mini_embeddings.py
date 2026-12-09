@@ -8,9 +8,9 @@ import hashlib
 import re
 from pathlib import Path
 
-from evalharness.dataset import dataset_sha, load_corpus, load_golden_set
-from evalharness.dense import save_cache
-from evalharness.embed import build_cache
+from retrieval_eval.dataset import dataset_sha, load_corpus, load_golden_set
+from retrieval_eval.dense import save_cache
+from retrieval_eval.embed import build_cache
 
 DIM = 32
 FIXTURES = Path(__file__).parent

@@ -1,10 +1,10 @@
 from pathlib import Path
 
-from evalharness.dataset import load_corpus, load_golden_set
-from evalharness.report import render_comparison, render_report
-from evalharness.retriever import BM25Retriever
-from evalharness.runner import run_eval
-from evalharness.snapshot import diff_runs
+from retrieval_eval.dataset import load_corpus, load_golden_set
+from retrieval_eval.report import render_comparison, render_report
+from retrieval_eval.retriever import BM25Retriever
+from retrieval_eval.runner import run_eval
+from retrieval_eval.snapshot import diff_runs
 
 FIXTURES = Path(__file__).parent / "fixtures"
 

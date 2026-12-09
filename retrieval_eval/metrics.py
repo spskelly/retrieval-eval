@@ -9,7 +9,7 @@ from __future__ import annotations
 import math
 from typing import Callable
 
-from evalharness.dataset import GoldenExample
+from retrieval_eval.dataset import GoldenExample
 
 # metrics where a smaller value is the better result (rank-style metrics).
 # gating and report coloring use this to get regression direction right.

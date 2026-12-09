@@ -2,8 +2,8 @@
 hard negatives. no llm involved; the review queue decides what gets admitted."""
 from __future__ import annotations
 
-from evalharness.dataset import GoldenExample
-from evalharness.retriever import Retriever
+from retrieval_eval.dataset import GoldenExample
+from retrieval_eval.retriever import Retriever
 
 
 def mine_confusers(retriever: Retriever, examples: list[GoldenExample],

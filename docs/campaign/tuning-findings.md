@@ -73,7 +73,7 @@ does not produce a better retriever than dense alone.**
 
 ## Reproduce
 
-    evalharness split data/scifact/golden.jsonl \
+    retrieval-eval split data/scifact/golden.jsonl \
       --dev data/scifact/golden-dev.jsonl \
       --holdout data/scifact/golden-holdout.jsonl --holdout-every 3
     C="--corpus data/scifact/corpus.jsonl --dataset data/scifact/golden-dev.jsonl"
@@ -362,7 +362,7 @@ Reading it:
 
 Re-run (seconds per run on the desktop, CPU only, from committed caches):
 
-    for each config: evalharness run --corpus data/scifact/corpus.jsonl \
+    for each config: retrieval-eval run --corpus data/scifact/corpus.jsonl \
         --dataset data/scifact/golden-holdout.jsonl --retriever dense \
         --embeddings data/scifact/embeddings-3large [--dim 256] \
         [--rerank data/scifact/rerank-qwen3-0.6b --rerank-top-n 20 --rerank-alpha 0.7] \

@@ -87,7 +87,7 @@ class DenseRetriever:
                 raise KeyError(
                     f"no cached embedding for text {text[:80]!r} "
                     f"(sha {key[:12]}) and no embed_fn given; "
-                    "run `evalharness embed` to build the cache")
+                    "run `retrieval-eval embed` to build the cache")
             vec = np.asarray(self._embed_fn(text), dtype=np.float32)
             vec = vec / np.linalg.norm(vec)
             self._cache.hashes[key] = len(self._cache.matrix)
